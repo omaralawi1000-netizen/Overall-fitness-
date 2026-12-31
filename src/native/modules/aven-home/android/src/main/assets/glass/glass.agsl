@@ -13,6 +13,7 @@ uniform float3 uAir;          // the light that lies in the glass: a little of t
 uniform float4 uFinger;       // where the finger is, how much light, how far it reaches
 uniform float uEdge;          // the bar's top edge, under which a widget is gone
 uniform float uLeft;          // how much light is left when all this lies behind a pop-up
+uniform float uSee;           // how much of what lies blurred under it (HomeScreen.Under) comes through
 uniform float uGrit;          // a grain so fine that no soft colour shows steps
 
 float lum(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
@@ -49,7 +50,7 @@ float3 glass(float2 s, float d, float2 n, float4 tint, float press, float round,
   g += (rim * (0.10 + 0.62 * hi) + near * 0.10 * hi) * rimK * mix(0.52, 0.85, day);
   return g;
 }
-half4 lay(float2 s, float3 g, float a) { g = clamp(g, 0.0, 1.0) * uLeft; g += (h12(s) - 0.5) * uGrit; return half4(half3(clamp(g, 0.0, 1.0) * a), half(a)); }
+half4 lay(float2 s, float3 g, float a) { g = clamp(g, 0.0, 1.0) * uLeft; g += (h12(s) - 0.5) * uGrit; a *= 1.0 - uSee; return half4(half3(clamp(g, 0.0, 1.0) * a), half(a)); }
 
 //# one: a widget, a button, a page
 uniform float4 uBox;          // its middle, half its size

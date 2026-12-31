@@ -3,14 +3,14 @@
 //   node tools/native-app/home-lab/measure.mjs <adb serial> <home-lab.apk> <folder for the results> [ways, P,T,B,A,C,B] [hour, 12] [film]
 // P: how many pictures a second the phone gives an app at all; T: what each part of the land costs its chip; B:yields=0+half=0 is B
 // with one of its savings off (Tries in LandThread.kt). About a minute for each way, two for T. Nobody touches the phone meanwhile; screen on and unlocked. film: the same walk filmed instead of
-// measured (filming costs the phone work, so never both at once). ADB in the environment: where adb is, when it isn't on the path.
+// measured (filming costs the phone work, so never both at once). ADB in the environment: where adb is, when it isn't on the path; APP: the app's name, when it was built to stand beside another (-Pbeside=cause: dev.aven2.homelab.cause).
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const [serial, apk, out, ways = 'P,T,B,A,C,B', hour = '12', film] = process.argv.slice(2)
 if (!out) { console.error('measure.mjs <adb serial> <home-lab.apk> <folder> [ways] [hour] [film]'); process.exit(1) }
-const APP = 'dev.aven2.homelab'
+const APP = process.env.APP ?? 'dev.aven2.homelab'
 const ADB = process.env.ADB ?? 'adb'
 const adb = (...a) => execFileSync(ADB, ['-s', serial, ...a], { encoding: 'utf8', maxBuffer: 1 << 26 })
 const sh = (c) => adb('shell', c)
@@ -25,7 +25,7 @@ for (const wanted of ways.split(',')) {
   n++
   const [way, tries = ''] = wanted.split(':'); let touched = false
   sh(`am force-stop ${APP}`); sh('logcat -c'); sh('dumpsys SurfaceFlinger --timestats -clear -enable')
-  sh(`am start -n ${APP}/.LabActivity --es way ${way} --ez walk true --ef hour ${hour}${tries ? ` --es tries ${tries.replaceAll('+', ',')}` : ''}`)
+  sh(`am start -n ${APP}/dev.aven2.homelab.LabActivity --es way ${way} --ez walk true --ef hour ${hour}${tries ? ` --es tries ${tries.replaceAll('+', ',')}` : ''}`)
   const camera = film ? spawn(ADB, ['-s', serial, 'shell', 'screenrecord --bit-rate 24000000 --time-limit 75 /sdcard/home-lab.mp4']) : null
   const busy = []   // how hard the graphics chip works, where the phone says it (Qualcomm)
   let log = ''

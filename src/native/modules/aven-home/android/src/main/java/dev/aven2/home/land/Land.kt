@@ -31,7 +31,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   class Still(var place: Int, val sunEl: Float, val sunAz: Float = 180f, val moonEl: Float? = null, val moonAz: Float = 180f, val moonInc: Float = 0f, val lst: Float = 0f, val time: Float = 60f, val weather: String = "Clear", val aurora: Float? = null, val hour: Float? = null, val season: Int? = null)
 
   private class Buf(val t: Int, val fb: Int)
-  private class Scene(val place: Place, val w: Int, val h: Int, val b: Array<Buf>, val pos: Int, val half: Boolean) { var i = 0; var n = 0 }
+  private class Scene(val place: Place, val w: Int, val h: Int, val b: Array<Buf>, val pos: Int, val half: Boolean, val soft: Array<Buf>) { var i = 0; var n = 0 }
   private class NightView(val key: Long, val v: Float)
 
   private val parallel = "GL_KHR_parallel_shader_compile" in gl.getString(Gl.EXTENSIONS)
@@ -124,7 +124,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     skies.entries.removeAll { (n, t) -> (n !in used).also { gone -> if (gone) gl.deleteTexture(t.id) } }
   }
 
-  private fun free(s: Scene) { for (b in s.b) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.fb) }; if (s.pos != 0) gl.deleteTexture(s.pos); scenes.remove(s) }
+  private fun free(s: Scene) { for (b in s.b + s.soft) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.fb) }; if (s.pos != 0) gl.deleteTexture(s.pos); scenes.remove(s) }
   private fun scene(p: Place): Scene {
     val k = min(1f, (if (density > 3.2f) 2.25f else 2f) / max(0.1f, w / wide)); val sw = max(1, (w * k).roundToInt()); val sh = max(1, (h * k).roundToInt())
     scenes.find { it.place === p && it.w == sw && it.h == sh }?.let { return it }
@@ -134,7 +134,9 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val b = Array(2) { val t = gl.genTexture(); gl.bindTexture(Gl.TEX2D, t); gl.texStorage2D(Gl.TEX2D, PictureLoader.levels(sw, sh), if (half) Gl.RGBA16F else Gl.RGBA8, sw, sh); load.params(Gl.TEX2D, Gl.LINEAR_MIPMAP_LINEAR, Gl.LINEAR, Gl.CLAMP, Gl.CLAMP)
       val f = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, f); gl.framebufferTexture2D(Gl.COLOR0, t); if (pos != 0) { gl.framebufferTexture2D(Gl.COLOR0 + 1, pos); gl.drawBuffers(2) }
       if (it == 0) fine = gl.checkFramebuffer() == Gl.COMPLETE; Buf(t, f) }
-    gl.bindFramebuffer(Gl.FRAMEBUFFER, 0); val s = Scene(p, sw, sh, b, pos, half); scenes.add(s)
+    val soft = Array(SOFTS) { val t = gl.genTexture(); gl.bindTexture(Gl.TEX2D, t); gl.texStorage2D(Gl.TEX2D, 1, if (half) Gl.RGBA16F else Gl.RGBA8, small(sw, it), small(sh, it)); load.params(Gl.TEX2D, Gl.LINEAR, Gl.LINEAR, Gl.CLAMP, Gl.CLAMP)
+      val f = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, f); gl.framebufferTexture2D(Gl.COLOR0, t); Buf(t, f) }
+    gl.bindFramebuffer(Gl.FRAMEBUFFER, 0); val s = Scene(p, sw, sh, b, pos, half, soft); scenes.add(s)
     if (!fine && half) { free(s); half = false; return scene(p) }   // a chip that can't draw into the finer kind gets the plain one
     return s
   }
@@ -251,7 +253,17 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val k = s.w.toFloat() / w; gl.viewport(0, 0, s.w, s.h); bind(14, "uMirT", s.b[s.i].t); gl.bindFramebuffer(Gl.FRAMEBUFFER, s.b[1 - s.i].fb); gl.discard(if (s.pos != 0) 2 else 1, false)
     pr.use(u, k); gl.drawTriangles(3); s.i = 1 - s.i; s.n++
     gl.activeTexture(14); gl.bindTexture(Gl.TEX2D, s.b[s.i].t); gl.generateMipmap(Gl.TEX2D)
+    soften.ready(false); var from = s.b[s.i].t
+    s.soft.forEachIndexed { i, b -> val a = small(s.w, i); val c = small(s.h, i); gl.bindFramebuffer(Gl.FRAMEBUFFER, b.fb); gl.discard(1, false); gl.viewport(0, 0, a, c); bind(14, "uPic", from); u.f("uInto", a.toFloat(), c.toFloat()); soften.use(u, 1f); gl.drawTriangles(3); from = b.t }
   }
+  /**
+   * The place in a quarter, an eighth, a sixteenth and a thirty-second of its size, each a picture of its own. What lies behind glass is blurred from these and never
+   * from the sizes the chip makes itself: his Samsung and the OnePlus gave the sharp picture back for them, so the glass showed thirteen torn mountains instead of haze (30 Dec).
+   */
+  private val soften by lazy { Program(gl, "soften", look.vs, SOFTEN, store) }
+  private fun small(px: Int, i: Int) = max(1, px shr (i + FIRST))
+  /** The one that is as soft as level l of a picture's own sizes. */
+  private fun Scene.at(l: Float) = soft[((l + 0.4f).toInt() - FIRST).coerceIn(0, SOFTS - 1)].t
   private fun draw(t: PlaceTex, pr: Program, input: LandInput, target: Int, f: Flight?, old: Scene?) {
     val p = t.place; val s = scene(p); val px = w / wide; smaller(s); u.f("uNLFade", 1f); u.f("uInkS", if (input.frost[0] > 0) 1f else 0f)
     number.pictures(u, input, wide, density, px)
@@ -264,17 +276,17 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     if (past) number.past(input.past, 13) else { gl.activeTexture(13); gl.bindTexture(Gl.TEX_ARRAY, noPast) }; u.i("uPstT", 13)   // (unit 11 is the city's night photo here)
     bind(6, "uO", orbit); bind(4, "uScene", s.b[s.i].t); bind(10, "uAX", t.axis.id); bind(9, "uNumL", number.tex); bind(12, "uPos", if (s.pos != 0) s.pos else orbit); u.f("uPosOn", if (s.pos != 0) 1f else 0f); u.f("uPs", s.w.toFloat(), s.h.toFloat())
     u.f("uSkyful", if (p.skyless) 0f else 1f); u.f("uGaps", if (p.gaps) 1f else 0f); u.f("uDet", input.detail); u.f("uMelt", if (old != null) 1 - f!!.x else 0f); bind(14, "uPrev", old?.let { it.b[it.i].t } ?: orbit)
-    last = s; hid = input.hidden; if (hid) return
+    last = s; lastOld = old; hid = input.hidden; if (hid) return
     gl.bindFramebuffer(Gl.FRAMEBUFFER, target); gl.discard(1, target == 0); if (input.holeN == 0 || !under.ready(false)) { finish.use(u, 1f); gl.drawTriangles(3); return }
-    holes.set(input, w, h); under.use(u, 1f); holes.each { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; finish.use(u, 1f); holes.around { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; gl.all()
+    holes.set(input, w, h); bind(4, "uScene", s.at(3 + log2(s.w.toFloat() / w))); under.use(u, 1f); holes.each { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; bind(4, "uScene", s.b[s.i].t); finish.use(u, 1f); holes.around { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; gl.all()
   }
-  private var last: Scene? = null; private val holes = Holes(); private val under by lazy { Program(gl, "under", look.vs, Holes.UNDER, store) }
+  private var last: Scene? = null; private var lastOld: Scene? = null; private val holes = Holes(); private val under by lazy { Program(gl, "under", look.vs, Holes.UNDER, store) }
 
   /** What lies behind the screen's own glass, as it was just drawn: the same picture once more, small and soft, for the views to lay under
    *  their glass. radius: how soft, in points, the middle of the glass and its rim look. */
   fun frost(sheet: Sheet, target: Int, soft: Float, rim: Float) {
     val s = last ?: return; gl.bindFramebuffer(Gl.FRAMEBUFFER, target); gl.discard(1, target == 0)
-    fun part(x: Int, pw: Int, ph: Int, r: Float) { val k = s.w.toFloat() / pw; gl.viewport(x, 0, pw, ph); u.f("uAt", x.toFloat(), 0f); u.f("uRes", pw.toFloat(), ph.toFloat()); u.f("uSk", k); u.f("uSkL", log2(k)); u.f("uGx", 0f, pw / wide, 0f, 0f); u.f("uHz2", r, 0f, 0f, r); behind.use(u, pw / w.toFloat()); gl.drawTriangles(3) }
+    fun part(x: Int, pw: Int, ph: Int, r: Float) { val k = s.w.toFloat() / pw; val l = log2(max(1f, r * s.w / wide * 0.62f)); bind(4, "uScene", s.at(l)); lastOld?.let { bind(14, "uPrev", it.at(l + 1)) }; gl.viewport(x, 0, pw, ph); u.f("uAt", x.toFloat(), 0f); u.f("uRes", pw.toFloat(), ph.toFloat()); u.f("uSk", k); u.f("uSkL", log2(k)); u.f("uGx", 0f, pw / wide, 0f, 0f); u.f("uHz2", r, 0f, 0f, r); behind.use(u, pw / w.toFloat()); gl.drawTriangles(3) }
     part(0, sheet.softW, sheet.softH, soft); part(sheet.rimX, sheet.rimW, sheet.rimH, rim)
   }
   private val behind by lazy { Program(gl, "frost", look.vs, look.source(listOf("POST", "FROST")), store) }
@@ -285,6 +297,10 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   private companion object {
     /** The clouds of a trip have a picture place of their own. On number 5 they shared it with the sky's colours, which end at their edge, and a phone's chip then let the clouds end there too. */
     const val BANKS = 16
+    /** The first of a place's softened pictures is so many halvings small; how many there are. */
+    const val FIRST = 2; const val SOFTS = 4
+    /** Each pixel is all the ones it stands for, evenly: sixteen in the first step, four in the next ones. */
+    const val SOFTEN = "#version 300 es\nprecision highp float; uniform sampler2D uPic; uniform vec2 uInto; out vec4 o;\nvoid main() { vec2 p = gl_FragCoord.xy; vec3 e = vec3(0.25, -0.25, 0.0); o = 0.25 * (texture(uPic, (p + e.xx) / uInto) + texture(uPic, (p + e.xy) / uInto) + texture(uPic, (p + e.yx) / uInto) + texture(uPic, (p + e.yy) / uInto)); }\n"
     // city windows on a clock: all on from 19:00 to 22:30, a fifth at four in the morning
     val WIN_H = floatArrayOf(0f, 1f, 4f, 6.5f, 8f, 17f, 19f, 22.5f, 24f); val WIN_V = floatArrayOf(0.5f, 0.35f, 0.2f, 0.45f, 0.6f, 0.85f, 1f, 1f, 0.5f)
     // the film grade by the sun's height: day, dusk, blue hour, none at night

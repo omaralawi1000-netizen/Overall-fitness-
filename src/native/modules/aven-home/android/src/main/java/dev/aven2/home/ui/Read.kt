@@ -30,6 +30,7 @@ class Read(private val screen: HomeScreen) {
   private fun MutableList<Item>.small(g: Small) {
     val t = g.told ?: return; val x = g.goal[0]; val y = g.goal[1]; val w = g.goal[2]; add(Item("title", "text", "${t.title}. ${t.sub}", x + 12, y + 10, w - 80, 50f)); add(Item("close", "close", "", x + w - 56, y + 8, 48f, 48f))
     g.lay.chips.forEachIndexed { i, c -> add(Item("chip$i", "button", t.chips[i].name, x + c[0], y + c[1], c[2], c[3], on = i == g.pick)) }
+    (t.chips.getOrNull(g.pick)?.lines.orEmpty() + t.lines).joinToString(". ") { "${it.first}: ${it.second}" }.takeIf { it.isNotEmpty() }?.let { add(Item("lines", "text", it, x + 12, y + g.lay.lines, w - 24, 23f)) }
     g.sum?.let { (a, b) -> if (a.isNotEmpty()) add(Item("sum", "text", a + b, x + 12, y + g.lay.sum, w - 24, 30f)) }
     val each = (w - 24) / t.wheels.size; t.wheels.forEachIndexed { i, q -> add(Item("wheel$i", "wheel", q.name, x + 12 + i * each, y + g.lay.wheels, each, Small.WHEELS, q.rows[g.line(i, true)])) }
     add(Item("ok", "button", t.ok, x + 12, y + g.lay.high - 62, w - 24, 50f))

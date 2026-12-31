@@ -1,5 +1,15 @@
 # Progress
 
+## Session: the new Home after his first look (30 Dec 2026; branch `claude/project-thread-9cfas7`, on top of the test app's branch)
+Omar, on his Samsung: "there is not enough blur behind the widgets", "there's still the blob behind the buttons", "it's not seamless", "a lot of wasted space". Rules in `docs/native-app.md`, "Blur, edges and openings since his first verdict"; his words in `docs/taste-log.md`.
+- **Blur:** a stronger one was drawn and he said no (31 Dec): the drawing from before is the goal, his phone just didn't draw it. Found on the OnePlus: the glass read the sharp land instead of its softened copy. Home makes those copies itself now, and the OnePlus shows the drawing: fine detail 1.01, was 1.69, the drawing 0.95.
+- **At rest nothing stands behind the bar:** the next widgets wait below the screen and come up with the finger.
+- **No strip, no fade:** the page runs at full strength to every edge, softened only inside a floating button's own shape.
+- **Openings:** the big number opens without a box, the pill becomes its own pop-up and its button becomes Save.
+- **Small pop-ups say more**, only what helps him answer. The big number stays, and Home rests where no line is cut by the bar.
+- **Not touched:** the glass of the buttons themselves (waits for his yes to the sketch's new one). No saved data changes shape.
+- **Next:** the whole app on the OnePlus (the openings on film), then his Samsung. Looks go to him only as pictures from a real phone.
+
 ## Session: Aven on his watch, built (30 Dec 2026; branch `claude/project-thread-rvt2s9`, on top of the test app's branch)
 Omar: "Yes, you can do whatever you want. Just do it as good as possible with the best animations." `docs/watch.md`, code `src/watch/`. For the test app.
 - **The gym floor look with its movement**, drawn by the app itself: Done comes apart into two buttons, the sun comes in at Go. Set, rest, Go, paused, all done, saved, arm down; English and Danish; numbers changed with a finger or the touch edge.

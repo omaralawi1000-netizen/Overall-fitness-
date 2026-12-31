@@ -8,7 +8,7 @@ import { sleepingHeart } from '../health/heart';
 import type { HealthDay } from '../engine/model';
 import { addDays, diffDays } from '../engine/time';
 import { knownNights, live } from '../health/sleep';
-import { missedNights } from './small';
+import { missedNights, type Line } from './small';
 import { datesOf, tie, weekNights, type BarsTold, type Told, type TrendTold, type WidgetKey } from './told';
 import { cap, dayName, kilos, lengthOf, mean, monthName, num, onDay, scales, shortDate, type Day } from './today';
 
@@ -26,8 +26,8 @@ export interface FarTold {
   back?: number;
   /** The unit of such a number. */
   one: string;
-  /** Nights nobody measured that he can still put in: how many days ago, which (small.ts), and how it is said. */
-  open?: [ago: number, what: string, sub: string][];
+  /** Nights nobody measured that he can still put in: how many days ago, which (small.ts), how it is said, and what helps him remember it. */
+  open?: [ago: number, what: string, sub: string, lines: Line[]][];
 }
 type Series = { ago: number; day: string; v: number }[];
 
@@ -84,7 +84,7 @@ export function farOf(id: WidgetKey, told: Told['widgets'][WidgetKey], d: Day): 
   if (id === 'steps') return tied(bars(d, new Map(rows().flatMap((x) => (x.steps && x.steps > 0 ? [[x.day!, x.steps] as const] : []))), told as BarsTold, false, (v) => num(d, Math.round(v)), { one: L('steps', 'skridt'), day: (day) => cap(dayName(d, day)), unit: L('a day', 'om dagen'), days: (n) => L(`${n} day${n === 1 ? '' : 's'}`, `${n} dag${n === 1 ? '' : 'e'}`), before: L('30 days', '30 dage'), best: (when, v) => L(`Most ${when}: ${v}.`, `Flest ${when}: ${v}.`), bestMonth: (m, v) => L(`Most in ${m}: ${v} a day.`, `Flest i ${m.toLowerCase()}: ${v} om dagen.`) }));
   if (id === 'sleep') {
     const f = tied(bars(d, knownNights(d.records, { today: d.key, now: d.now, tz: d.tz }, 372).nights.map((x) => [x.day, x.minutes] as const), weekNights(d), 'stages' in told, (v) => lengthOf(d, v), { one: '', day: (day) => (day === d.cal ? L('Last night', 'I nat') : L(`Night to ${dayName(d, day)}`, `Natten til ${dayName(d, day)}`)), unit: L('a night', 'pr. nat'), days: (n) => L(`${n} night${n === 1 ? '' : 's'}`, `${n} ${n === 1 ? 'nat' : 'nætter'}`), before: L('30 nights', '30 nætter'), best: (when, v) => L(`Longest ${when}: ${v}.`, `Længst ${when}: ${v}.`), bestMonth: (m, v) => L(`Longest in ${m}: ${v} a night.`, `Længst i ${m.toLowerCase()}: ${v} pr. nat.`) }));
-    return f && { ...f, open: missedNights(d).map((x) => [diffDays(d.key, x.day), x.what, x.sub]) };
+    return f && { ...f, open: missedNights(d).map((x) => [diffDays(d.key, x.day), x.what, x.sub, x.lines]) };
   }
   if (id === 'weight') return line(d, [...d.t.weights].map(([day, x]) => [day, x.kg] as const), told as TrendTold, (v, apart) => (apart ? kilos : scales)(d, v), (s) => { const by = s.at(-1)!.v - s[0].v; return { ...(Math.abs(by) < 0.1 ? { mid: L('Steady', 'Stabil') } : { mid: `${kilos(d, Math.abs(by))} ${d.unit} ${by < 0 ? L('down', 'ned') : L('up', 'op')}` }), sub: L(`since ${shortDate(d, s[0].day)}`, `siden ${shortDate(d, s[0].day)}`) }; }, d.unit);
   if (id !== 'heart') return undefined;

@@ -93,7 +93,7 @@ export function week(d: Day): Week {
   // one that is done, then today, then what comes; with less ahead, more of what is done
   const last = before.length && today.length < 4 ? 1 : 0, shown = ahead.slice(0, Math.max(0, 5 - today.length - last)), more = Math.max(last, 5 - today.length - shown.length);
   const rows = [...(more > 0 ? before.slice(-more) : []), ...today, ...shown].slice(0, 5);
-  const list = rows.map(({ time, ...r }, i) => ({ ...r, day: i && rows[i - 1].on === r.on ? time ?? '' : dayShort(d, r.on) }));
+  const list = rows.map(({ time, ...r }, i) => ({ ...r, day: i && rows[i - 1].on === r.on && time ? time : dayShort(d, r.on) }));
 
   const count = weekCount(d), done = Number(count.n), of = d.plan.filter((p) => d.t.weekOf(p.day) === d.t.weekOf(d.key)).flatMap((p) => p.items).filter((i) => i.state !== 'off').length;
   const next = nextSession(d), then = next ? L(`${itemName(d, next)} ${onDay(d, next.day)}${next.time && dayName(d, next.day) === L('today', 'i dag') ? ` at ${next.time}` : ''}.`, `${itemName(d, next)} ${onDay(d, next.day)}.`) : '';

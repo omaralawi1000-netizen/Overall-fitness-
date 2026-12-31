@@ -46,6 +46,8 @@ class Cell internal constructor(val keys: ArrayList<String>, size: Int, col: Int
   internal var from = FloatArray(4); internal var let: FloatArray? = null; internal var len = 0f; internal var dirW = 0f; internal var dirH = 0f
   internal var side = 0; internal var out = 0; internal val held = Spot(); internal var inn: Boolean? = null; internal var under: Cell? = null; internal var rides = false; internal var alone = false
   internal val was = Spot(); internal var hadWas = false; internal val left4 = FloatArray(4); internal var round = -1.0; internal var late = 0; internal var far = Float.NaN; internal var stuck = 0.0
+  /** The first of the places where the list rests at which it is there down to its foot. */
+  var comes = 0
   /** At which of the places where the list rests it is whole. */
   internal var whole = BooleanArray(0)
 

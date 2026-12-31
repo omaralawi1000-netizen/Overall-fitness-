@@ -26,6 +26,6 @@ internal class Holes {
   fun each(draw: (Int, Int, Int, Int) -> Unit) { for (i in 0 until n) draw(at[i * 4], at[i * 4 + 1], at[i * 4 + 2] - at[i * 4], at[i * 4 + 3] - at[i * 4 + 1]) }
   companion object {
     /** What is drawn in them: the place as it is, soft, for the one picture in which glass that jumps away may let it be seen. */
-    const val UNDER = "#version 300 es\nprecision highp float; uniform sampler2D uScene; uniform vec2 uRes; uniform float uSkL; out vec4 o;\nvoid main() { o = vec4(textureLod(uScene, gl_FragCoord.xy / uRes, 3.0 + uSkL).rgb, 1.0); }\n"
+    const val UNDER = "#version 300 es\nprecision highp float; uniform sampler2D uScene; uniform vec2 uRes; out vec4 o;\nvoid main() { o = vec4(texture(uScene, gl_FragCoord.xy / uRes).rgb, 1.0); }\n"
   }
 }

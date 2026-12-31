@@ -65,34 +65,43 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   var live = false
   /** How far the list goes up at each place it rests: the pill, the first ones low over the land, up under the small number, and on from there; always whole widgets, the lowest one's edge just over the bar. */
   fun rests(f: Frame = this.f): FloatArray {
-    val low = f.foot - if (live) Note.HIGH + gap else 0f; val at = cells.atRest(); val ends = at.values.map { it.y + it.h }.sorted(); val end = ends.lastOrNull() ?: 0f; fun fit(most: Float) = ends.lastOrNull { it <= most + 1 } ?: ends.firstOrNull() ?: 64f
-    val b = arrayListOf(fit(low - (f.y(0.548f) + 12))); val high = fit(low - (f.head + NumberStand.HANG + f.cap * NumberStand.SMALL + 4)); if (high > b[0] + 1) b.add(high)
-    while (b.last() < end - 1) { val was = b.last(); val y0 = at.values.filter { it.y + it.h > was + 1 }.minOf { it.y }; val to = fit(y0 + low - f.top - 44); b.add(if (to > was + 1) to else ends.first { it > was + 1 }) }
+    val low = f.foot - if (live) Note.HIGH + gap else 0f; val at = cells.atRest(); val ends = at.values.map { it.y + it.h }.sorted(); val end = ends.lastOrNull() ?: 0f; fun fit(most: Float, over: Float = 0f) = ends.lastOrNull { e -> e <= most + 1 && e > over + 1 && at.values.none { it.y < e - 1 && it.y + it.h > e + 1 } } ?: ends.lastOrNull { it <= most + 1 } ?: ends.firstOrNull() ?: 64f   // best where no widget is cut by the bar
+    val b = arrayListOf(fit(low - (f.y(0.548f) + 12))); val high = fit(low - (f.head + NumberStand.HANG + f.cap * NumberStand.SMALL + 4), b[0]); if (high > b[0] + 1) b.add(high)
+    while (b.last() < end - 1) { val was = b.last(); val y0 = at.values.filter { it.y + it.h > was + 1 }.minOf { it.y }; val to = fit(y0 + low - f.top - 44, was); b.add(if (to > was + 1) to else ends.first { it > was + 1 }) }
     foot.to(end + gap); if (cells.editing && cells.unused().isNotEmpty() && end + gap + ROW > b.last() + 1) b.add(end + gap + ROW)   // while he changes them: one short step on, to the row that brings another
+    waits = FloatArray(b.size + 1) { m -> if (m < 2) 0f else (at.values.filter { it.y + it.h > b[m - 2] + 1 }.minOfOrNull { it.y } ?: 0f).let { y -> max(0f, f.h + 8 - (low + y - b[m - 2])) } }
+    for ((c, r) in at) c.comes = b.indexOfFirst { r.y + r.h <= it + 1 } + 1
     for ((c, r) in at) c.whole = BooleanArray(b.size + 1) { val n = max(0, it - 1); r.y + r.h <= b[n] + 1 && (n < 1 || low - b[n] + r.y > f.top + 30) }
     return FloatArray(b.size + 1) { if (it == 0) 0f else b[it - 1] - 64 + f.foot - low }.also { if (it[1] < 40) it[1] = 40f }
   }
 
+  /** So much lower than their place the next ones wait, at the rest before the one they belong to: just below the screen, so that nothing looks out behind the bar. */
+  private var waits = FloatArray(0)
+  private fun waits(c: Cell): Float { val by = waits.getOrElse(c.comes) { 0f }; if (by == 0f) return 0f; val left = 1 - clamp(stage.list.v - c.comes + 1); return by * left * left * (1 - clamp(cells.edit.v)) }
+
   // ---------- one picture ----------
   private fun seen(c: Cell): Float {   // which ones are whole at the rest it is at; the others come in at once on the way there, and go as they are cut off at the top. While he changes them they are all there
-    val w = clamp(stage.list.v, 0f, stage.last.toFloat()); val n = min(floor(w).toInt(), stage.last - 1); val q = w - n; val a = c.whole.getOrElse(n) { true }; val b = c.whole.getOrElse(n + 1) { true }
+    if (stage.through) return 1f; val w = clamp(stage.list.v, 0f, stage.last.toFloat()); val n = min(floor(w).toInt(), stage.last - 1); val q = w - n; val a = c.whole.getOrElse(n) { true }; val b = c.whole.getOrElse(n + 1) { true }
     return mix(if (a && b) 1f else if (a) 1 - sm(0.45f, 0.92f, q) else if (b) sm(0.004f, 0.09f, q) else 0f, 1f, clamp(cells.edit.v))
   }
   /** Its glass on the screen. */
   private fun place(c: Cell, out: FloatArray) {
-    cells.glass(c, out); val slow = clamp(c.home.y / 170, 0f, 4f); val last = stage.last.toFloat(); val late = (stage.upOf(clamp(stage.list.v, 0f, last)) - stage.upOf(clamp(stage.trail.v, 0f, last))) * 0.10f * slow * (1 - clamp(cells.edit.v)); out[1] += stage.listTop + clamp(late, -14f, 14f)
+    cells.glass(c, out); val slow = clamp(c.home.y / 170, 0f, 4f); val last = stage.last.toFloat(); val late = (stage.upOf(clamp(stage.list.v, 0f, last)) - stage.upOf(clamp(stage.trail.v, 0f, last))) * 0.10f * slow * (1 - clamp(cells.edit.v)); out[1] += stage.listTop + clamp(late, -14f, 14f) + if (stage.through) waits(c) else 0f
   }
   /** Where the open one stands in the list. */
   val home = FloatArray(4); private var moved = false; var popRight = 0f; private set; var popTop = 0f; private set
   private fun wider(p: Float) = 1 - (1 - clamp(p)).pow(2.2f)
   /** First as wide as it will be, then on up and down: its neighbours are covered from the side, those above and below from their edge. */
   private fun grow(p: Float) {   // popRight, popTop: where its top right corner would be as a pop-up; the way out travels from there to the corner of the screen
+    if (comes) { over[0] = -EDGE; over[1] = -EDGE; over[2] = f.w + 2 * EDGE; over[3] = f.h + 2 * EDGE; popRight = f.w; popTop = 0f; return }   // the number carries itself; the page comes up behind it all over, no card grows round it
     val u = whole.v; val x = mix(pop[0], 0f, u); val y = mix(pop[1], 0f, u); val w = mix(pop[2], f.w, u); val h = mix(pop[3], f.h, u); val swing = if (p > 1 && u < 0.5f) 9 * (p - 1) / 0.06f else 0f; val q = wider(p); val s = clamp(p)
     over[0] = f.px(mix(home[0], x, q)); over[1] = f.px(mix(home[1], y, s) - swing); over[2] = f.px(mix(home[2], w, q)); over[3] = f.px(mix(home[3], h, s))
     popRight = mix(home[0] + home[2], pop[0] + pop[2], q); popTop = mix(home[1], pop[1], s) - swing
   }
   /** How large the page's things are, and how much of its empty top the pop-up leaves out. */
   val scale get() = mix(1f, mix(popZ, 1f, whole.v), clamp(page.v)); val lifted get() = 26 * popZ * (1 - whole.v) * clamp(page.v)
+  /** The page of the big number: it has no widget to grow out of. */
+  val comes get() = fromNumber && stage.through
   /** How round the page's corners still are. */
   val corner get() = look.size("corner") * (1 - sm(0.80f, 1f, page.v) * sm(0.55f, 1f, whole.v))
   val isPop get() = opened != null && page.t > 0 && whole.t < 0.5f
@@ -108,6 +117,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   val tileH get() = clamp((f.foot - f.top - 36 - 72) / max(1, (cells.left.size + 1) / 2), 44f, 62f)
   fun rowAt(out: FloatArray) { out[0] = side; out[1] = stage.listTop + foot.v; out[2] = f.w - 2 * side; out[3] = ROW }
 
+  /** Behind what opens the words of the others step back (lit) and their glass goes darker (Panes.darker), but stays whole: thinner, it would show the sharp place through itself. */
   fun step(dt: Float, now: Double) {
     val go = cells.busy; if (go || moved) cells.tick(now); moved = go
     roll.step(dt); weigh.step(dt, now); small.step(dt, now); val up = stage.list.v > (if (parted) 0.54f else 0.64f); if (up != parted) { parted = up; stage.feel(5); val s = look.spring(if (up) "part" else "join"); part.damp = s[1]; part.to(if (up) 1f else 0f, s[0]) }
@@ -122,18 +132,18 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
       if (c === openedIn) { b.copyInto(home); c.high = b[3]; c.rest = b[2]; grow(page.v); over.copyInto(b); c.o = glass; c.said = 1f; continue }
       if (c === weigh.cell) { for (i in 0..3) b[i] = f.px(b[i]); c.high = b[3]; c.rest = b[2]; weigh.place(b); weigh.box.copyInto(over); c.o = glass; c.said = 1 - sm(0f, 0.13f, weigh.p.v); continue }
       if (out) { val s = 0.12f * (1 - clamp(c.there.v)); b[0] += b[2] * s / 2; b[1] += b[3] * s / 2; b[2] *= 1 - s; b[3] *= 1 - s }
-      val y = b[1]; for (i in 0..3) b[i] = f.px(b[i]); c.high = b[3]; c.rest = b[2]; var a = glass * dm * seen(c) * clamp(c.there.v) * cells.seen(c); c.under?.let { a *= clamp(hypot(it.ox.v, it.oy.v) / 60) }
-      if (y + b[3] < f.top + 110 && cells.mode == 0) a *= sm(f.top + 52, f.top + 118, y + b[3]); if (y > f.bar + 24) a = 0f
+      val y = b[1]; for (i in 0..3) b[i] = f.px(b[i]); c.high = b[3]; c.rest = b[2]; var a = glass * seen(c) * clamp(c.there.v) * cells.seen(c); c.under?.let { a *= clamp(hypot(it.ox.v, it.oy.v) / 60) }
+      if (!stage.through && y + b[3] < f.top + 110 && cells.mode == 0) a *= sm(f.top + 52, f.top + 118, y + b[3]); if (y > (if (stage.through) f.h + 30 else f.bar + 24)) a = 0f
       if (cells.edit.v > 0f && c !== lead) a *= mix(1f, sm(f.top - 44, f.top - 2, y) * (1 - sm(f.bar - 26, f.bar - 6, y)), clamp(cells.edit.v))   // (they are all there now, but none runs up under the phone's clock, or looks out between the pill and Done)
-      val far = clamp((y - top) / 420); c.o = a; c.said = (if (c === fl) sm(0.12f, 0.6f, cells.fly.v) else if (c.alone) sm(0.50f, 0.95f, c.there.v) else 1f) * if (w01 >= 1) 1f else sm(0.09f + 0.30f * far, 0.40f + 0.42f * far, w01)
+      val far = clamp((y - top) / 420); c.o = a; c.said = dm * (if (c === fl) sm(0.12f, 0.6f, cells.fly.v) else if (c.alone) sm(0.50f, 0.95f, c.there.v) else 1f) * if (w01 >= 1) 1f else sm(0.09f + 0.30f * far, 0.40f + 0.42f * far, w01)
       if (c === lead) { b.copyInto(over); if (c === fl) { val q = clamp(cells.fly.v); val s = cells.from; over[0] = f.px(mix(s.x, b[0], q)); over[1] = f.px(mix(s.y + top, b[1], q)); over[2] = f.px(mix(s.w, b[2], q)); over[3] = f.px(mix(s.h, b[3], q)) } }   // its glass comes out of the whole panel, its words out of their tile
     }
     if (opened != null && openedIn == null) grow(page.v)
     val e = clamp(cells.edit.v); rowOn = 0f; if (e <= 0f) return; val spare = cells.unused().isNotEmpty(); val tr = clamp(cells.tray.v); more = if (spare || e < 0.5f) 1f else 0.4f; rowAt(r4)
-    if (spare) rowOn = e * dm * (1 - sm(f.bar - 44, f.bar - 20, r4[1])) * (if (fromRow) 1 - sm(0f, 0.12f, tr) else if (onTop == TRAY && inside(r4[0] + 40, r4[1] + 26)) 0f else 1f) * if (cells.mode != 0) 0.45f else 1f
+    if (spare) rowOn = e * (1 - sm(f.bar - 44, f.bar - 20, r4[1])) * (if (fromRow) 1 - sm(0f, 0.12f, tr) else if (onTop == TRAY && inside(r4[0] + 40, r4[1] + 26)) 0f else 1f) * if (cells.mode != 0) 0.45f else 1f
   }
   /** How much of a word may be seen here: what lies on top may have reached it, and behind a pop-up all of them step back. */
-  fun free(y: Float, h: Float = 26f, right: Float = 999f) = lit * if (onTop == NOTHING) 1f else 1 - (if (fromNumber) sm(0f, 0.12f, page.v) else 1f) * sm(-6f, 20f, y + h - over[1]) * sm(-10f, 12f, right - over[0]) * sm(-2f, 26f, over[1] + over[3] - y)
+  fun free(y: Float, h: Float = 26f, right: Float = 999f) = lit * if (onTop == NOTHING || comes) 1f else 1 - (if (fromNumber) sm(0f, 0.12f, page.v) else 1f) * sm(-6f, 20f, y + h - over[1]) * sm(-10f, 12f, right - over[0]) * sm(-2f, 26f, over[1] + over[3] - y)
 
   // ---------- opening and closing ----------
   fun at(x: Float, y: Float): Cell? = if (stage.list.v < 0.3f || y >= f.bar) null else cells.all.lastOrNull { it.o > 0.5f && x >= it.box[0] && x < it.box[0] + it.box[2] && y >= it.box[1] && y < it.box[1] + it.box[3] }
@@ -185,5 +195,5 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   /** The finger moves the page itself. */
   val busy get() = holding || rolling
 
-  companion object { /** How high the row is that brings another widget. */ const val ROW = 52f; const val NOTHING = 0; const val PAGE = 1; const val TRAY = 2; const val HELD = 3; const val WEIGH = 4 }
+  companion object { /** How high the row is that brings another widget. */ const val ROW = 52f; /** So far outside the screen lies the edge of a page that has none. */ private const val EDGE = 24f; const val NOTHING = 0; const val PAGE = 1; const val TRAY = 2; const val HELD = 3; const val WEIGH = 4 }
 }

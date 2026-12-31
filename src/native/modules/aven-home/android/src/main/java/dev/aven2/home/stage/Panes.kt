@@ -64,16 +64,16 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
     if (w.rowOn > 0.004f) { w.rowAt(t4); put(list, t4[0], t4[1], t4[2], t4[3], look.size("row"), w.rowOn, w.row.v, 1f) }
     for (c in w.shown) if (c !== w.openedIn && c !== w.lead && c !== w.weigh.cell) under(list, c, c.box, c.o, clamp(c.stack.v), 1f); listN = list.n; val b = w.over
     when (w.onTop) {
-      Widgets.PAGE -> { page = clamp(w.page.v); put(over, b[0], b[1], b[2], b[3], w.corner, if (w.fromNumber) sm(0.02f, 0.17f, page) else 1f, (w.openedIn?.press?.v ?: 0f) * (1 - page), page, w.openedIn); thrown = sm(0f, 0.35f, page) * (1 - sm(0.7f, 1f, page) * w.whole.v) }
+      Widgets.PAGE -> { page = clamp(w.page.v); put(over, b[0], b[1], b[2], b[3], w.corner, if (w.comes) sm(0.10f, 0.62f, page) else if (w.fromNumber) sm(0.02f, 0.17f, page) else 1f, (w.openedIn?.press?.v ?: 0f) * (1 - page), page, w.openedIn); thrown = sm(0f, 0.35f, page) * (1 - sm(0.7f, 1f, page) * w.whole.v) }
       Widgets.WEIGH -> { page = clamp(w.weigh.p.v); put(over, b[0], b[1], b[2], b[3], corner, 1f, (w.weigh.cell?.press?.v ?: 0f) * (1 - page), 0f, w.weigh.cell); thrown = sm(0f, 0.35f, page) }
       Widgets.TRAY -> { page = clamp(w.cells.tray.v); put(over, b[0], b[1], b[2], b[3], mix(look.size(if (w.fromRow) "row" else "tray"), corner, page), 1f, 0f, 0f); thrown = sm(0f, 0.35f, page) }
     }
     val m = w.small; smallDark = 0f; if (m.up && m.seen > 0f) { val q = clamp(m.p.v); put(small, m.box[0], m.box[1], m.box[2], m.box[3], m.corner, m.seen, 0f, 0f); smallUp = sm(0f, 0.35f, q); smallDark = q * mix(look.glass("dim"), look.glass("dimByDay"), stage.day.v) }
     val u = w.note; if (u.up && u.scale > 0f) put(note, u.box[0], u.box[1], u.box[2], u.box[3], u.box[3] / 2, glass, 0f, 0f)
-    val y = f.top + 36 - stage.up; if (y > -60) { val o = clamp(stage.words.v) * w.free(y, 48f); val y1 = o * (1 - sm(0f, 0.6f, e)); val a1 = if (w.onTop == Widgets.TRAY) 0f else o * sm(0.1f, 0.9f, e) * w.more; val z = 1.6f * max(w.you.v, add.v); if (max(y1, a1) > 0.004f) put(list, f.w - 62 + z, y + z, 48 - 2 * z, 48 - 2 * z, 24 - z, max(y1, a1), max(w.you.v, add.v), 0f) }
+    val y = f.top + 36 - stage.up; if (y > -60) { val o = clamp(stage.words.v) * w.free(y, 48f); val y1 = o * stage.heading * (1 - sm(0f, 0.6f, e)); val a1 = if (w.onTop == Widgets.TRAY) 0f else o * sm(0.1f, 0.9f, e) * w.more; val z = 1.6f * max(w.you.v, add.v); if (max(y1, a1) > 0.004f) put(list, f.w - 62 + z, y + z, 48 - 2 * z, 48 - 2 * z, 24 - z, max(y1, a1), max(w.you.v, add.v), 0f) }
     // the pill they come out of
     val part = w.part.v; val top = stage.listTop; val foot = mix(f.foot, f.h + 40, max(sm(1f, 1.2f, up), sm(0f, 0.5f, part))); val g = pillPress * 2; liquid = part < 0.999f
-    four(pill, f.w / 2 * s, (top + foot) / 2 * s, ((f.w - 2 * side) / 2 + g) * s, ((foot - top) / 2 + g * 0.8f) * s); four(pillM, (mix(look.size("pillCorner"), corner, sm(0.1f, 0.6f, up)) + g * 0.8f) * s, if (liquid) 1f else 0f, clamp(part), 0f)
+    four(pill, f.w / 2 * s, (top + foot) / 2 * s, ((f.w - 2 * side) / 2 + g) * s, ((foot - top) / 2 + g * 0.8f) * s); four(pillM, (mix(look.size("pillCorner"), corner, sm(0.1f, 0.6f, up)) + g * 0.8f) * s, if (liquid) 1f else 0f, clamp(part), 0f); if (m.up && m.row) pill[1] = 9 * f.h * s   // it is the pop-up now
     // the bar, the Coach beside it, and the soft light on the chosen tab
     val bh = look.size("bar") / 2; val bw = (f.w - 2 * side - 2 * bh - 10) / 2; val tw = (2 * bw - 10) / 4; val by = f.bar + bh; barOn = glass
     four(bar, (side + bw) * s, by * s, bw * s, bh * s); four(coach, (f.w - side - bh) * s, by * s, bh * s, bh * s); four(lens, (side + 5 + (0.5f + lensAt) * tw) * s, by * s, tw / 2 * s, (bh - 5) * s); four(barR, bh * s, bh * s, (bh - 5) * s, glass * (1 - sm(0f, 0.6f, e))); four(barA, glass, glass, barPress, coachPress)
@@ -82,15 +82,21 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
   private fun one(v: Float): FloatArray { one[0] = v; return one }
   /** How soft the place behind the glass is, in points: a page's glass is softer. */
   val soft get() = blur * (1 - look.glass("blurLessByDay") * stage.day.v); private val blur get() = mix(look.glass("blur"), look.glass("blurPage"), page)
+  /** How far the page behind it has gone soft: behind the page, the pop-up or the panel that opens; behind the small one. A whole page covers all of it in the end. */
+  val veil get() = if (!veils || !stage.through || over.n == 0 || widgets.onTop == Widgets.PAGE && widgets.page.v > 0.9999f && widgets.whole.v > 0.9999f) 0f else page
+  /** How soft it is then, in points, and how much of it there is: it comes in while it is still nearly sharp. */
+  fun veilWide(q: Float) = mix(2f, look.glass("veil"), q); fun veilOf(q: Float) = sm(0f, 0.22f, q)
+  private val veils = look.glass("veil") > 0f
+  val veilSmall get() = if (veils && stage.through && small.n > 0) clamp(widgets.small.p.v) else 0f
   /** How much darker everything is that lies under a pop-up or the panel. */
   val darker get() = dim
 
   // ---------- for the views' own glass: what each of the programs in glass.agsl has to be told ----------
-  private fun light(t: Told, sheet: Sheet, dim: Float) {
+  private fun light(t: Told, sheet: Sheet, dim: Float, see: Float = 0f) {
     val f = stage.frame; val w = f.w * s; val h = f.h * s; val l = stage.line; stage.glassLook(made)
     t.set("uSoft", four(t4, sheet.softW / w, sheet.softH / h, 0f, sheet.softW.toFloat())); t.set("uRim", four(t4, sheet.rimW / w, sheet.rimH / h, sheet.rimX.toFloat(), sheet.rimW.toFloat())); t.set("uDeep", four(t4, (sheet.height - sheet.softH).toFloat(), sheet.softH.toFloat(), (sheet.height - sheet.rimH).toFloat(), sheet.rimH.toFloat()))
     t.set("uPx", one(s)); t.set("uDay", one(stage.day.v)); lamp[0] = mix(0.35f, 0.75f, sm(-5f, 0f, stage.elev)); t.set("uLamp", lamp); t.set("uCross", if (l.isNaN()) four(t4, 0f, 1f, 0f, 0f) else four(t4, l * s, HomeStage.BAND * s, stage.side, 0f))
-    t.set("uGlass", four(t4, made[0], made[1], made[2], 0.5f)); for (i in 0..2) t3[i] = made[3 + i]; t.set("uAir", t3); t.set("uFinger", four(t4, stage.touchX * s, stage.touchY * s, stage.touch.v * 0.7f, 62 * s)); t.set("uEdge", one(f.bar * s)); t.set("uGrit", one(3 / 255f)); t.set("uLeft", one(1 - dim))
+    t.set("uGlass", four(t4, made[0], made[1], made[2], 0.5f)); for (i in 0..2) t3[i] = made[3 + i]; t.set("uAir", t3); t.set("uFinger", four(t4, stage.touchX * s, stage.touchY * s, stage.touch.v * 0.7f, 62 * s)); t.set("uEdge", one(if (stage.through) 1e6f else f.bar * s)); t.set("uSee", one(if (stage.through) see else 0f)); t.set("uGrit", one(3 / 255f)); t.set("uLeft", one(1 - dim))
   }
   private val lamp = floatArrayOf(0f, -1f)
   private fun heap(t: Told, p: Heap, n: Int, tints: Boolean) { t.set("uB", p.box); t.set("uM", p.form); if (tints) t.set("uT", p.tint); t.set("uN", one(n.toFloat())) }
@@ -103,7 +109,7 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
   fun one(p: Heap, i: Int, t: Told, sheet: Sheet) {
     val high = p === over || p === small || p === note; val kind = if (high) 2f else if (p === list && i >= listN) 1f else 0f; light(t, sheet, if (high) 0f else dim); for (j in 0..3) { b4[j] = p.box[i * 4 + j]; f4[j] = if (j < 3 || p === over) p.form[i * 4 + j] else 0f; c4[j] = p.tint[i * 4 + j] }; t.set("uBox", b4); t.set("uIs", f4); t.set("uTint", c4); t.set("uKind", one(kind))
   }
-  fun bar(t: Told, sheet: Sheet) { light(t, sheet, dim); heap(t, list, listN, true); t.set("uBar", bar); t.set("uCoach", coach); t.set("uLens", lens); t.set("uBarR", barR); t.set("uBarA", barA) }
+  fun bar(t: Told, sheet: Sheet) { light(t, sheet, dim, mix(look.glass("seeBar"), look.glass("seeBarByDay"), stage.day.v) * sm(0f, 0.3f, stage.list.v)); heap(t, list, listN, true); t.set("uBar", bar); t.set("uCoach", coach); t.set("uLens", lens); t.set("uBarR", barR); t.set("uBarA", barA) }
 
   // ---------- for the land, when the views draw the glass ----------
   private val was = FloatArray(4 * LandInput.HOLES); private val edge = FloatArray(4)

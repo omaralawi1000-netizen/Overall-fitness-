@@ -32,11 +32,32 @@ class PagePiece(val id: String, private val face: () -> Face, page: Page, privat
   fun tell(v: Page, soft: Boolean) { turn.to(v, soft && o > 0.01f); again() }
   fun step() {
     val s = screen.widgets; val c = s.openedIn; val p = if (id == s.opened && c != null) clamp(s.page.v) else 0f; if (p <= 0.002f) { o = 0f; return }; day = sm(0.3f, 0.7f, screen.stage.day.v)
-    val b = s.over; val z = s.scale; size = z * clamp(b[2] / z / screen.stage.frame.w, 0.2f, 1f); x = b[0]; y = b[1] - s.lifted + z * (mix(c!!.high / z, face().spots.h, 1 - (1 - p).pow(1.5f)) - s.rolled); o = sm(0.02f, 0.30f, p); shows(day, turn.step())
+    val b = s.over; val z = s.scale; size = z * clamp(b[2] / z / screen.stage.frame.w, 0.2f, 1f); x = b[0]; y = b[1] - s.lifted + z * (mix(c!!.high / z, face().spots.h, 1 - (1 - p).pow(1.5f)) - s.rolled); o = sm(0.02f, 0.30f, p) * sm(0.02f, 0.5f, s.whole.v); shows(day, turn.step())   // (a pop-up is the page's own top: its rows come when he pulls it up to a whole page)
   }
   /** How much longer the page is than the room over its bar. */
   val more get() = max(0f, face().spots.h + page.h + 8 - screen.stage.frame.bar)
   override fun draw(pen: Pen) { pen.day = day; turn.draw(pen, screen.stage.frame.w, page.h) { it.draw(pen) } }
+}
+
+/** The buttons that float over what he scrolls: where each of them is (x, y, width, height, corner, how much of it there is), in points. What passes under them is soft there; everywhere else it is whole, to the screen's edges. */
+class Under {
+  val box = FloatArray(6 * 6); var n = 0; private set
+  internal fun clear() { n = 0 }
+  internal fun put(x: Float, y: Float, w: Float, h: Float, r: Float, o: Float) { if (o <= 0.004f) return; val k = n++ * 6; box[k] = x; box[k + 1] = y; box[k + 2] = w; box[k + 3] = h; box[k + 4] = r; box[k + 5] = min(1f, o) }
+  internal fun put(q: Piece, w: Float) = put(q.x, q.y, w * q.size, 48 * q.size, 24 * q.size, q.o)
+}
+/** The big number as the page behind a pop-up has it: the land draws the real one, and that can't be made soft from here. */
+class Figure(private val screen: HomeScreen) : Piece() {
+  private val shape = screen.kit.shape()
+  override fun draw(pen: Pen) { val d = screen.stage.number.digits(); if (d.isEmpty()) return; screen.number.lib.between(shape, d, d, 0f); pen.white(shape, 1f) }
+}
+/** What the page is about, once its own name has gone up out of sight: a small button at the top that brings its beginning back. */
+class NameButton(private val screen: HomeScreen) : Piece() {
+  private var day = 1f; private var name: Words? = null; val wide get() = (name?.w ?: 0f) + 40
+  fun step() { val s = screen.widgets; val t = screen.openTitle; o = if (t.isEmpty() || !screen.stage.through) 0f else screen.numberGone.let { sm(it - 14, it + 10, s.rolled) } * sm(0.6f, 0.9f, clamp(s.page.v)) * s.whole.v; if (o <= 0f) return; if (name?.text != t) { name = pen(t); again() }; day = sm(0.3f, 0.7f, screen.stage.day.v); size = mix(0.86f, 1f, o); x = 14f; y = screen.stage.frame.top + 36 + 24 * (1 - size); shows(day) }
+  private fun pen(t: String) = screen.kit.cut(t, "head2", screen.stage.frame.w - 190)
+  fun hit(px: Float, py: Float) = o > 0.6f && px > x - 6 && px < x + wide + 6 && py > y - 8 && py < y + 56
+  override fun draw(pen: Pen) { pen.day = day; pen.raised(0f, 0f, wide, 48f, 24f); name?.let { pen.put(it, 20f, 13f, Tone.INK) } }
 }
 
 /** The way back from a page or a pop-up. */
@@ -73,22 +94,34 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   val stage = HomeStage(places, kit.look, type, calm); val widgets = Widgets(stage, kit.look, stage.springs, calm); private val cells = widgets.cells; val panes = Panes(stage, widgets, kit.look); val words = HomeWords(kit, stage, widgets); internal val tools = Tools(kit)
   /** What stands on each widget there is something to say for, out in the list or not. */
   val faces = LinkedHashMap<String, FacePiece>(); val dots = List(Dots.MOST) { Dots(this) }; val pages = LinkedHashMap<String, PagePiece>()
-  val number = NumberPage(this, digits); val close = ClosePiece(this); val pick = Pick(this); val span = SpanBar(this); val editBar = EditBar(this); val addRow = AddRow(this); val plus = AddPlus(this); val tray = Tray(this); val writing = PagePlus(this); val weigh = WeighPiece(this); val small = SmallPiece(this); val note = NotePiece(this); internal var coach = ""; private set; private val fars = HashMap<String, Far>(); private val farTold = HashMap<String, JSONObject>()
+  val number = NumberPage(this, digits); val close = ClosePiece(this); val pick = Pick(this); val span = SpanBar(this); val named = NameButton(this); val figure = Figure(this); /** The same on Home, and on the page that is open. */ val underHome = Under(); val underPage = Under(); val editBar = EditBar(this); val addRow = AddRow(this); val plus = AddPlus(this); val tray = Tray(this); val writing = PagePlus(this); val weigh = WeighPiece(this); val small = SmallPiece(this); val note = NotePiece(this); internal var coach = ""; private set; private val fars = HashMap<String, Far>(); private val farTold = HashMap<String, JSONObject>()
   /** The same for somebody who can't see it. */
   val read = Read(this)
   /** What lies on the glass of the page that is open and is cut to its shape; and what stands over that. */
-  val onPage: List<Piece> get() = if (number.on) listOf(number.body) else listOfNotNull(pages[widgets.opened], faces[widgets.opened]); val overPage: List<Piece> get() = if (number.on) listOf(number.digits, close, writing, span) else listOf(close, writing, span)
+  val onPage: List<Piece> get() = if (number.on) listOf(number.body) else listOfNotNull(pages[widgets.opened], faces[widgets.opened]); val overPage: List<Piece> get() = if (number.on) listOf(number.digits, named, close, writing, span) else listOf(named, close, writing, span)
   /** What lies on the bar's glass, and the widgets with the row under them. */
   val onBar = listOf<Piece>(words.bar, words.done, editBar)
   /** Goes up when there are other widgets than before. */
   var built = 0; private set
   /** Where the words on the widgets begin to dissolve: at the pill's foot while they come out of it, then at the bar. */
-  val edge get() = stage.frame.let { mix(it.foot - 13, it.bar, sm(0.85f, 1f, stage.list.v)) }
+  val edge get() = stage.frame.let { if (stage.through) mix(it.foot - 13, it.h + 60, sm(0.5f, 0.9f, stage.list.v)) else mix(it.foot - 13, it.bar, sm(0.85f, 1f, stage.list.v)) }
   /** The same on a page: at the bar, and, once it has been rolled, at the top (18 further down it is whole). */
-  val pageEnd get() = if (span.o > 0f) mix(stage.frame.h + FADE, stage.frame.bar, sm(0f, 0.4f, span.o)) else 1e4f
-  val pageTop get() = if (widgets.rolled > 0.5f) widgets.over[1] + stage.frame.top + 74 else -1e4f
+  val pageEnd get() = if (span.o > 0f && !stage.through) mix(stage.frame.h + FADE, stage.frame.bar, sm(0f, 0.4f, span.o)) else 1e4f
+  val pageTop get() = if (widgets.rolled > 0.5f && !stage.through) widgets.over[1] + stage.frame.top + 74 else -1e4f
   private val saidOf = HashMap<String, String>(); internal var day = JSONObject(); private set; private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
   fun titleOf(id: String) = faces[id]?.face?.title ?: ""
+  private fun spotsOf(id: String) = if (number.on) number.spots else faces[id]?.face?.spots
+  /** How far the page that opens can be rolled, and where it likes to rest: with its number, or the words after it, whole under the buttons at the top. */
+  private fun rolls(id: String) { val q = spotsOf(id); val y = stage.frame.top; widgets.roll.fit(if (number.on) number.more else pages[id]?.more ?: 0f, if (q == null || !stage.through) floatArrayOf() else floatArrayOf(max(0f, q.number[1] - y - 122), max(0f, q.say[1] - y - 88))) }
+  /** So far has the page gone up when its number has passed the button with its name. */
+  internal val numberGone get() = (widgets.opened?.let(::spotsOf)?.number?.get(1) ?: 0f) - 2 - stage.frame.top
+  internal val openTitle get() = if (widgets.opened == null) "" else if (number.on) number.title else titleOf(widgets.opened!!)
+  /** Which buttons float over something now. */
+  private fun under() {
+    val f = stage.frame; val h = underHome; h.clear(); val p = underPage; p.clear(); if (!stage.through) return; val on = stage.glass.v * sm(0f, 0.04f, stage.list.v); val w = widgets
+    h.put(14f, f.bar, f.w - 98, 60f, 30f, on); h.put(f.w - 74, f.bar, 60f, 60f, 30f, on)
+    figure.o = stage.shown * stage.number.under(stage.up, true) * (1 - stage.number.hide.v); if (w.opened == null) return; p.put(named, named.wide); p.put(close, 48f); p.put(writing, 48f); p.put(14f, span.y, f.w - 98, 60f, 30f, span.o); p.put(f.w - 74, span.y, 60f, 60f, 30f, span.o)
+  }
 
   // ---------- what it shows ----------
   /** One place in the list as it is kept: the widgets in it, how large, in which column. */
@@ -113,19 +146,21 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   /** data: see docs/native-app.md, "What Home is told". */
   fun set(frame: Frame, data: String) {
     if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; kit.screen = frame.w; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); w.optJSONObject("weight")?.let(::newest); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
-    val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon, t.hour)); words.set(t, turned); run = t.run; if (widgets.live != (run != null)) { widgets.live = run != null; if (!turned) widgets.relist() }; coach = t.tabs[4]; done = o.optJSONObject("finished")?.let { q -> doneAt = q.getDouble("at"); q.getString("id").takeIf { it != o.optString("flown") } }; stage.knows = o.optBoolean("knows", true); stage.hints = t.moments[t.now].tip.isNotEmpty()
+    night = o.getJSONArray("moments").getJSONObject(0).optString("page") == "sleep"; val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon, t.hour)); words.set(t, turned); run = t.run; if (widgets.live != (run != null)) { widgets.live = run != null; if (!turned) widgets.relist() }; coach = t.tabs[4]; done = o.optJSONObject("finished")?.let { q -> doneAt = q.getDouble("at"); q.getString("id").takeIf { it != o.optString("flown") } }; stage.knows = o.optBoolean("knows", true); stage.hints = t.moments[t.now].tip.isNotEmpty()
     val had = faces.keys.toList(); val new = LinkedHashMap<String, Face>(); val same = HashSet<String>()
     for (k in order) { val s = w.getJSONObject(k).toString(); if (!turned && k in faces && saidOf[k] == s) { new[k] = faces.getValue(k).face; same.add(k) } else face(k, w.getJSONObject(k))?.let { new[k] = it; saidOf[k] = s } }   // what says the same as before stays as it is
     faces.keys.retainAll(new.keys); for ((k, f) in new) { if (k in same) continue; f.stand(frame.top); f.far = fars[k]; faces.getOrPut(k) { FacePiece(k, f, this) }.tell(f, !turned) }; val other = faces.keys.toList() != had; day = o; number.again(o)
     pages.keys.retainAll(new.keys); for (k in new.keys) { if (k in same) continue; val q = w.getJSONObject(k).optJSONArray("page"); if (q == null) pages.remove(k) else Page(kit, q, frame.w).let { g -> pages.getOrPut(k) { PagePiece(k, { faces.getValue(k).face }, g, this) }.tell(g, !turned) } }
-    EditWords(o.getJSONObject("edit")).let { editBar.words = it; addRow.words = it; tray.words = it; words.doneWord = it.done; weigh.done = it.done }; smalls = o.optJSONObject("small"); widgets.small.told?.let { h -> smalls?.let { q -> q.keys().asSequence().map(q::getJSONObject).find { it.getString("what") == h.what } }?.let { widgets.small.again(small.read(it)) } }; widgets.opened?.let { widgets.roll.most = if (number.on) number.more else pages[it]?.more ?: 0f }; cells.every = new.keys.toList(); tray.fresh(); if (other) built++
+    EditWords(o.getJSONObject("edit")).let { editBar.words = it; addRow.words = it; tray.words = it; words.doneWord = it.done; weigh.done = it.done }; smalls = o.optJSONObject("small"); widgets.small.told?.let { h -> smalls?.let { q -> q.keys().asSequence().map(q::getJSONObject).find { it.getString("what") == h.what } }?.let { widgets.small.again(small.read(it)) } }; widgets.opened?.let(::rolls); cells.every = new.keys.toList(); tray.fresh(); if (other) built++
     val list = (o.optJSONArray("list") ?: o.getJSONArray("first")).toString(); if (other || list != from) { from = list; due = list }; if (due != null && (calm || turned)) settle() else if (turned) stage.set(rests = widgets.set(frame))
   }
 
   // ---------- what he sets or writes down himself, in the small pop-up ----------
   private var smalls: JSONObject? = null
   /** out: what it grows out of, on the screen; faint: that is no glass yet, but a number on the land. */
-  private fun small(key: String, out: FloatArray, faint: Boolean = false, of: Far.Open? = null): Boolean { val q = smalls?.optJSONObject(key) ?: return false; val t = small.read(if (of == null) q else JSONObject(q.toString()).put("what", of.what).put("sub", of.sub)); widgets.small.open(t, small.lay(t), out, faint); return true }
+  private fun small(key: String, out: FloatArray, faint: Boolean = false, of: Far.Open? = null, row: HomeWords.Row? = null): Boolean { val q = smalls?.optJSONObject(key) ?: return false; val t = small.read(if (of == null) q else JSONObject(q.toString()).put("what", of.what).put("sub", of.sub).put("lines", of.lines)); widgets.small.open(t, small.lay(t, row), out, faint, row != null); return true }
+  /** Out of the pill: all of it grows. */
+  private fun fromPill(key: String): Boolean { val f = stage.frame; return small(key, floatArrayOf(14f, stage.listTop, f.w - 28, f.foot - stage.listTop), row = words.row) }
   /** What can be written down on the page that is open: a night nobody measured, something he did without the app, what he weighs. */
   internal val writes get() = when (about) { "sleep" -> "night"; "week" -> "did"; "weight" -> "weight"; else -> null }?.takeIf { if (it == "weight") scale != null else smalls?.has(it) == true }
   /** The widget with his weight, when it is out and can be told: the small pop-up for it is that widget itself. */
@@ -231,14 +266,14 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   /** Something on it is another than in the picture before: it has to be drawn. */
   val changed get() = quiet == 0
   private fun rest() {
-    var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); for (q in onBar) add(q); for (q in faces.values) add(q); for (q in dots) add(q); for (q in pages.values) add(q); add(number.body); add(number.digits); add(close); add(span); add(addRow); add(plus); add(tray); add(weigh); add(writing); add(small); add(small.digits); add(note)
+    var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); for (q in onBar) add(q); for (q in faces.values) add(q); for (q in dots) add(q); for (q in pages.values) add(q); add(number.body); add(number.digits); add(close); add(span); add(addRow); add(plus); add(tray); add(weigh); add(writing); add(named); add(small); add(small.digits); add(note)
     if (stage.alive || s != sum || mine != NONE) quiet = 0 else quiet++; sum = s
   }
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
-    val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now; if (due != null && calm) settle(); if (just >= 0 && now - justAt > 10000) { just = -1; again() }; next?.let { if (widgets.opened == null && !widgets.weigh.up) { next = null; if (it in cells.all) open(it) } }
+    val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); (if (night && stage.moment == 0) 0f else 1f).let { if (last == 0.0) apart.at(it) else apart.aim(it) }; last = now; if (due != null && calm) settle(); if (just >= 0 && now - justAt > 10000) { just = -1; again() }; next?.let { if (widgets.opened == null && !widgets.weigh.up) { next = null; if (it in cells.all) open(it) } }
     if (weighs && widgets.page.t == 0f && widgets.page.v < 0.02f && stage.list.t >= 1f && abs(stage.list.v - stage.list.t) < 0.1f) { weighs = false; if (widgets.opened != null) widgets.page.at(0f); widgets.step(0f, now); scale?.let { c -> (faces.getValue(c.id).face as Trend).weigh?.let { widgets.weigh.open(c, it) } } }
-    stage.stays(widgets.opened != null || widgets.weigh.up || widgets.small.up || cells.editing || cells.tray.v > 0f, now); stage.tick(now, wall); trip(now, wall); waited(now); atEdge(now); number.step(); small.digits.make(); widgets.step(dt, now); number.body.step(); number.digits.step(); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); weigh.step(now); for (p in pages.values) p.step(); close.step(); writing.step(); span.step(); small.step(); small.digits.step(); if (widgets.weigh.on || widgets.small.on || cells.editing) widgets.note.hide(); clock = wall; live(now); widgets.note.step(now, stage.list.still, widgets.note.told?.let { about(it.about) }); note.step(dt); words.under = span.o; rest()
+    stage.stays(widgets.opened != null || widgets.weigh.up || widgets.small.up || cells.editing || cells.tray.v > 0f, now); stage.tick(now, wall); trip(now, wall); waited(now); atEdge(now); number.step(); small.digits.make(); widgets.step(dt, now); number.body.step(); number.digits.step(); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); weigh.step(now); for (p in pages.values) p.step(); close.step(); writing.step(); span.step(); named.step(); under(); small.step(); small.digits.step(); if (widgets.weigh.on || widgets.small.on || cells.editing) widgets.note.hide(); clock = wall; live(now); widgets.note.step(now, stage.list.still, widgets.note.told?.let { about(it.about) }); note.step(dt); words.under = span.o; rest()
   }
   private val used = HashSet<String>()
   /** Every face goes to the widget it stands on; of a stack that is being turned two are seen. */
@@ -253,6 +288,8 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
 
   // ---------- the finger ----------
   private var mine = NONE; /** It went down on a graph; and it slides along it. */ private var graph = false; private var along = false; private var cell: Cell? = null; private var minus = false; private var button = false; /** The button he put his finger on had stood there for a while. */ private var sure = true; private var moved = false; private var caught = false; private var x0 = 0f; private var y0 = 0f; private var lx = 0f; private var ly = 0f; private var t0 = 0.0; private var s0 = 0f; private var x1 = 0f; private var tile = -1; private var next: Cell? = null
+  /** Is how long he slept the big number of his morning? Then his Sleep widget doesn't say it a second time beside it. */
+  private var night = false; private val apart = stage.springs.spring(1f, 0.34f); val slept get() = apart.v
   private val trace = Trace(); private val barDown = stage.springs.spring(0f, 0.14f); private val coachDown = stage.springs.spring(0f, 0.14f); private val quick = kit.look.spring("press")[0]; private val slow = kit.look.spring("pressOut")[0]
   private fun grabs(c: Cell, mode: Int, x: Float, y: Float, t: Double, from: Float = Float.NaN) { out(); stage.leave(); cells.take(c, mode, x, y - stage.listTop, t, from); mine = GRAB; edgeT = t }
   fun down(x: Float, y: Float, t: Double) {
@@ -303,7 +340,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
     when (was) {
       GRAB -> if (ok) cells.drop(trace.vx(t), trace.vy(t), t) else cells.drop(0f, 0f, t)
       SLIDE -> c?.let { val s = it.slid; val d = it.rest + 12; val v = trace.vx(t); val to = if (ok && (abs(s.v) > d * 0.34f || (abs(v) > 260 && v * s.v > 0))) sign(s.v) * d else 0f; s.to(to, 0.38f, v); if (to != 0f) stage.feel(6) }
-      PAGE -> { if (!w.lift(x, y, t, ok && !along)) return null; val at = if (graph) onGraph(x, y) else null; if (b) { stage.feel(6); w.close() } else if (low) write() else if (w.page.v < 0.9f || w.page.t == 0f) return null else if (at != null && point(at, true)) return null else if (w.isPop) { if (w.inside(x, y)) w.full() else { stage.feel(5); w.close() } } else if (span.coachAt(x, y)) return "coach" else if (!span.tap(x, y)) pick.clear() }
+      PAGE -> { if (!w.lift(x, y, t, ok && !along)) return null; val at = if (graph) onGraph(x, y) else null; if (b) { stage.feel(6); w.close() } else if (low) write() else if (named.hit(x, y)) { stage.feel(5); w.roll.up() } else if (w.page.v < 0.9f || w.page.t == 0f) return null else if (at != null && point(at, true)) return null else if (w.isPop) { if (w.inside(x, y)) w.full() else { stage.feel(5); w.close() } } else if (span.coachAt(x, y)) return "coach" else if (!span.tap(x, y)) pick.clear() }
       SMALL -> return w.small.lift(x, y, t, ok); NOTE -> return w.note.lift(x, y, t, ok)
       WEIGH -> return w.weigh.lift(x, y, t, ok)?.let(::weighed)
       TRAY -> if (tap) { if (i >= 0) pick(i) else if (b || !w.inside(x, y)) { stage.feel(5); cells.shutTray() } }
@@ -314,8 +351,8 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
       LIST -> { val still = stage.lift(x, y, t, ok); if (!still || !tap) return null
         if (stage.list.v < 0.02f) { if (stage.track.target != stage.plan.now && words.onDate(x, y)) { stage.feel(5); stage.go(stage.plan.now); return null }; val d = words.onDot(x, y); if (d >= 0) { stage.feel(5); stage.go(d); return null } }
         if (cells.editing) { if (c == null) leave(t) else if (low) cells.takeAway(c) else { stage.feel(5); cells.chosen = c }; return null }
-        if (caught) return null; if (c == null && stage.up < 10 && stage.list.v < 0.02f && widgets.opened == null && !widgets.weigh.up && words.onSay(x, y)) { stage.feel(5); return "said" }; if (c == null && stage.up < 10 && widgets.opened == null && !widgets.weigh.up && stage.hitsNumber(x, y) && (if (stage.track.near == SmallPiece.NIGHT && small("alarm", FloatArray(4).also { Digits.round(stage.number.digits(), it) }, true)) return null else true) && number.make(stage.track.near, day)) { widgets.roll.most = number.more; widgets.openNumber(number.name); span.set(fars[about]?.names ?: emptyList(), true); about?.let(onOpen); return null }; if (c != null) { val g = faces[c.id]?.face; if (g is Empty) { stage.feel(5); return if (c.id == "sleep" && small("night", c.box.copyOf())) null else "first:${c.id}" }; if (g?.adds == true && x > c.box[0] + c.box[2] - 52 && y < c.box[1] + 52) { (g as? Trend)?.weigh?.let { widgets.weigh.open(c, it); return null }; stage.feel(5); return "add:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
-        if (stage.list.v < 0.1f && y > f.pillY && y < f.foot && !words.bare) { if (words.runs) return if (sure && words.sure) "go" else null; if (x > f.w - 112 && words.goes) return if (!sure || !words.sure) null else if (words.sets == "weight" && toScale()) null else if (words.sets != "weight" && small(words.sets, floatArrayOf(f.w - 105, f.pillY + 7, 84f, 50f))) null else "go"; if (sure && words.sure && words.asks.isNotEmpty() && small(words.asks, floatArrayOf(28f, f.pillY + 10, 150f, 44f), true)) return null; stage.rest(1) } }
+        if (caught) return null; if (c == null && stage.up < 10 && stage.list.v < 0.02f && widgets.opened == null && !widgets.weigh.up && words.onSay(x, y)) { stage.feel(5); return "said" }; if (c == null && stage.up < 10 && widgets.opened == null && !widgets.weigh.up && stage.hitsNumber(x, y) && (if (stage.track.near == SmallPiece.NIGHT && small("alarm", FloatArray(4).also { Digits.round(stage.number.digits(), it) }, true)) return null else true) && number.make(stage.track.near, day)) { rolls(""); widgets.openNumber(number.name); span.set(fars[about]?.names ?: emptyList(), true); about?.let(onOpen); return null }; if (c != null) { val g = faces[c.id]?.face; if (g is Empty) { stage.feel(5); return if (c.id == "sleep" && small("night", c.box.copyOf())) null else "first:${c.id}" }; if (g?.adds == true && x > c.box[0] + c.box[2] - 52 && y < c.box[1] + 52) { (g as? Trend)?.weigh?.let { widgets.weigh.open(c, it); return null }; stage.feel(5); return "add:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
+        if (stage.list.v < 0.1f && y > f.pillY && y < f.foot && !words.bare) { if (words.runs) return if (sure && words.sure) "go" else null; if (x > f.w - 112 && words.goes) return if (!sure || !words.sure) null else if (words.sets == "weight" && toScale()) null else if (words.sets != "weight" && fromPill(words.sets)) null else "go"; if (sure && words.sure && words.asks.isNotEmpty() && fromPill(words.asks)) return null; stage.rest(1) } }
     }
     return null
   }
@@ -332,7 +369,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
 
   fun open(c: Cell) {
     if (widgets.weigh.up) { if (!widgets.weigh.on) next = c; return }; val fresh = widgets.opened == null
-    if (widgets.opened != null) { if (widgets.page.t == 0f && c !== widgets.openedIn) { next = c; return } } else { span.set(fars[c.id]?.names ?: emptyList(), true); widgets.roll.most = pages[c.id]?.more ?: 0f }; widgets.open(c, faces.getValue(c.id).face.spots.h); if (fresh) onOpen(c.id)
+    if (widgets.opened != null) { if (widgets.page.t == 0f && c !== widgets.openedIn) { next = c; return } } else { span.set(fars[c.id]?.names ?: emptyList(), true); rolls(c.id) }; widgets.open(c, faces.getValue(c.id).face.spots.h); if (fresh) onOpen(c.id)
   }
   /** The phone's Back: true when there was something of Home's to go back from. */
   fun back(): Boolean {

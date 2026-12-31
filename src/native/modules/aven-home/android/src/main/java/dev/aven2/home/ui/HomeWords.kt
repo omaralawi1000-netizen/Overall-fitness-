@@ -71,6 +71,9 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   private fun side(about: Int) = slot(about).let { if (it == DayTrack.FAR) 0f else clamp(it - stage.track.pos.v, -1f, 1f) }
 
   private class Line(val main: Words, val rest: Words?)
+  /** What stands on the pill now, for the pop-up that it becomes: its words, and its button. */
+  class Row(val main: Words, val rest: Words?, val go: Words?, val quiet: Boolean)
+  val row get() = pill.line?.let { Row(it.main, it.rest, go.text.takeIf { goes }, go.quiet) }
   /** The date; while the light is at another hour, that hour. */
   private val date = object : Piece() {
     val v = Voice<Line>(); private var txt = ""
@@ -113,7 +116,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   val bare get() = stage.bare && stage.list.v < 0.02f
   /** What stands after now's first sentence. */
   val then get() = say.then
-  private fun high(tall: Float = 80f) = widgets.free(f.top + 24 - stage.up, tall, 342f) * (if (stage.up > 130) 0f else 1f)
+  private fun high(tall: Float = 80f) = widgets.free(f.top + 24 - stage.up, tall, 342f) * if (stage.up > 130) 0f else stage.heading
 
   private class Unit(val sign: Words, val lines: List<Words>) { val all = sign.w + 8 + lines.sumOf { it.w.toDouble() }.toFloat() + 4 * (lines.size - 1) }
   /** What the number counts: beside it, or on one line above it where a cliff leaves no calm place. */
@@ -127,7 +130,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
       x = mix(end + 13, max(18f, end - u.all), sm(0.15f, 0.70f, above)) + d + stage.track.shift.v; val on = top - 1 - 40 * sm(0f, 0.5f, above); val foot = say.v.now?.let { f.top + 53 - stage.up + it.style.line * it.lines.size } ?: 0f
       y = max(on - 30 * kotlin.math.sin(Math.PI.toFloat() * above), min(on, foot)) + n.hide.v * 40 + v.off   // over the number in a bow, but not up into the sentence
       val clear = stage.flight?.let { val wide = say.v.now?.w ?: 0f; mix(sm(foot - 4, foot + 8, y), 1f, max(sm(wide + 28, wide + 40, x), max(1 - sm(0f, 0.08f, it.q), sm(0.86f, 1f, it.q)))) } ?: 1f   // carried past the sentence on a trip, it isn't there while they would touch
-      o = (if (stage.lit) 1f else 0f) * clear * v.seen * up(i) * stage.words.v * stage.said * widgets.free(top - 2, 52f, end + 80 * (1 - above)) * (1 - sm(16f, 84f, stage.up)); shows(above, if (white) 1f else 0f, if (strong) 1f else 0f)
+      o = (if (stage.lit) 1f else 0f) * clear * v.seen * up(i) * stage.words.v * stage.said * widgets.free(top - 2, 52f, end + 80 * (1 - above)) * stage.number.under(stage.up, stage.through); shows(above, if (white) 1f else 0f, if (strong) 1f else 0f)
     }
     override fun draw(pen: Pen) {
       val u = v.now ?: return; pen.day = if (white) 0f else 1f; val h = if (strong) 9f else 14f; pen.put(u.sign, 0f, 0f, Tone.PLACE, halo = h); val a = sm(0.15f, 0.70f, above); val b = sm(0.38f, 0.88f, above); var at = u.sign.w + 8
@@ -156,12 +159,12 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   /** Now's one thing to do, on the pill. */
   private val pill = object : Piece() {
     val v = Voice<Line>(); private var day = 1f; var on = 0f
-    private var line: Line? = null; private var clock = ""
+    var line: Line? = null; private set; private var clock = ""
     fun step(t: Told, dt: Float, wall: Double) {
       val m = t.pill(cur); val run = t.run.takeIf { cur == t.now }; val room = f.w - 28 - 22 - (if (m.go != null) 103 else if (m.done) 52 else if (m.later != null) 74 else 22); fun more() = kit.cut(run?.more(wall) ?: m.more, "pill2", room)
       if (v.step("$version|$cur|${m.line}|${m.more}|$room", cur, may, dt, 0.03f) { Line(kit.cut(m.line, "pill", room), more()) }) { line = v.now; clock = ""; again() }
       if (run != null && v.about == cur && !v.going) more().let { if (it.text != clock) { clock = it.text; line = v.now?.let { l -> Line(l.main, it) }; again() } }
-      on = stage.words.v * sm(0.5f, 1f, stage.glass.v) * stage.pillOn * (1 - sm(0.045f, 0.14f, stage.list.v)) * widgets.free(f.pillY, 64f, 340f); if (!v.going) day = stage.dayAt(106f)
+      on = stage.words.v * sm(0.5f, 1f, stage.glass.v) * stage.pillOn * (1 - sm(0.045f, 0.14f, stage.list.v)) * widgets.free(f.pillY, 64f, 340f) * widgets.small.back; if (!v.going) day = stage.dayAt(106f)
       x = 36f + v.way(side(v.about)) * 0.6f; y = stage.listTop + 13 + v.off; o = v.seen * on; shows(day, room)
     }
     override fun draw(pen: Pen) { pen.day = day; val l = line ?: return; pen.put(l.main, 0f, 0f, Tone.INK); pen.put(l.rest!!, 0f, 21f, Tone.INK2) }
@@ -174,7 +177,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
     override fun draw(pen: Pen) { pen.day = day; val m = v.now ?: return; if (m.later != null) { val w = kit.words(m.later, "later"); pen.put(w, -w.w, 0f, Tone.INK2) } else if (m.done) pen.icon(kit.icon("check"), -22f, -2f, 22f, Tone.INK2, 1f, 2f) }
   }
   private val go = object : Piece() {
-    private val on = goOn; private var text: Words? = null; private var quiet = false; private var lab = 0f; private var day = 1f; val press = stage.springs.spring(0f, 0.12f)
+    private val on = goOn; var text: Words? = null; private set; var quiet = false; private set; private var lab = 0f; private var day = 1f; val press = stage.springs.spring(0f, 0.12f)
     fun step(t: Told, dt: Float) {
       val m = t.pill(cur); val want = m.go != null && may && pill.v.about == cur && later.v.now?.let { it.later == null && !it.done || later.v.seen < 0.06f } != false
       if (want) { if (on.t == 0f && on.v < 0.03f) { text = kit.words(m.go!!, "go"); quiet = m.quiet; lab = 1f; again() }; on.aim(1f, 0.30f) } else on.aim(0f, 0.16f)
@@ -184,7 +187,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
     override fun draw(pen: Pen) { pen.day = day; pen.box(0f, 0f, 84f, 50f, 25f, if (quiet) Tone.BUTTON_SOFT else Tone.BUTTON); text?.let { pen.put(it, 42 - it.w / 2, 0f, if (quiet) Tone.INK else Tone.BUTTON_INK, lab) } }
   }
   private val you = object : Piece() {
-    fun step() { x = f.w - 62; y = f.top + 36 - stage.up; o = stage.words.v * widgets.free(y, 48f) * (1 - sm(0f, 0.6f, widgets.cells.edit.v)) * (1 - sm(0.22f, 0.45f, if (widgets.opened != null) widgets.page.v else 0f) * widgets.whole.v); shows(stage.dayAt(f.w - 38)) }
+    fun step() { x = f.w - 62; y = f.top + 36 - stage.up; o = stage.words.v * stage.heading * widgets.free(y, 48f) * (1 - sm(0f, 0.6f, widgets.cells.edit.v)) * (1 - sm(0.22f, 0.45f, if (widgets.opened != null) widgets.page.v else 0f) * widgets.whole.v); shows(stage.dayAt(f.w - 38)) }
     override fun draw(pen: Pen) { pen.day = stage.dayAt(f.w - 38); pen.icon(kit.icon("you"), 12f, 12f, 24f, Tone.INK, 1f, 1.9f) }
   }
   private val tabs = object : Piece() {

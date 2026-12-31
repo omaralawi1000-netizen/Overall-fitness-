@@ -68,8 +68,17 @@ describe('the small pop-ups on Home', () => {
 
   it('ask only how long the sport on the pill was, on what it usually takes', () => {
     const { records, now } = DAYS['at practice'], s = on(records, now).sport!, w = s.wheels[0], did = pressOf(`${s.what}:${w.least + w.at * w.step}`)!;
-    expect([s.title, s.sub, s.chips, w.rows[w.at]]).toEqual(['Wrestling', 'Today', undefined, '1 h 30']); expect(did).toMatchObject({ act: 'did', id: expect.stringMatching(/^p:activity:2026-12-16:wrestling/), day: '2026-12-16', minutes: 90 });
+    expect([s.title, s.sub, s.chips, w.rows[w.at]]).toEqual(['Wrestling', 'Today, 18:30', undefined, '1 h 30']); expect(did).toMatchObject({ act: 'did', id: expect.stringMatching(/^p:activity:2026-12-16:wrestling/), day: '2026-12-16', minutes: 90 });
     expect(logPractice({ records, now, tz: TZ }, (did as { id: string }).id.slice(2), { minutes: 90 }).ok).toBe(true); expect(day('noon').sport).toBeUndefined();
+  });
+  it('say what helps him answer: his usual night and the ones beside it, when he last did it, how far the week is', () => {
+    const gap = DAYS.noon.records.filter((r) => r.id !== 's15');
+    expect(on(gap, at(17, 12)).night!.lines).toEqual([['Usually', '23:45 to 06:30'], ['The night before', '23:45 to 06:30'], ['The night after', '23:45 to 06:30']]);
+    expect(on(gap, at(17, 12), { lang: 'da' }).night!.lines!.map((x) => x[0])).toEqual(['Normalt', 'Natten før', 'Natten efter']);
+    expect(day('nothing at all').night!.lines).toEqual([]);
+    const { records, now } = DAYS['at practice']; expect(on(records, now).sport!.lines).toEqual([['Last time', 'Monday, 1 h 30'], ['This week', '1 of 4 done']]);
+    const did = day('noon').did!; expect(did.lines).toEqual([['This week', expect.stringMatching(/^\d of 4 done$/)]]); expect(new Set(did.chips!.map((c) => c.lines.length)).size).toBe(1);
+    expect(on(DAYS.evening.records, at(17, 19)).alarm!.lines!.map((x) => x[0])).toEqual(['Usually up', 'Last night']);
   });
   it('come back as what he chose', () => {
     expect(pressOf('alarm:1830')).toEqual({ act: 'alarm', h: 6, min: 30 }); expect(pressOf('night:2026-12-16:1410:405')).toEqual({ act: 'night', day: '2026-12-16', minutes: 435, from: { asleep: 1410, up: 405 } });
