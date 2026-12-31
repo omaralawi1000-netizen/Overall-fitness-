@@ -4,6 +4,7 @@ import dev.aven2.home.land.clamp
 import dev.aven2.home.land.mix
 import dev.aven2.home.land.sm
 import dev.aven2.home.ui.Look
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
@@ -27,24 +28,34 @@ class Note(private val stage: HomeStage, private val look: Look, springs: Spring
   private var since = 0.0; private var until = 0.0
   val on get() = p.t > 0f; val up get() = told != null
   /** How large it is drawn while it is still its tick, how wide it is at full size, and where its top is then. */
-  val scale get() = sm(0f, 0.30f, p.v); val wide get() = mix(HIGH, f.w - 2 * SIDE, sm(0.12f, 1f, p.v)); val top get() = high.v + drop.v
+  val scale get() = if (whole) 1f else sm(0f, 0.30f, p.v); val wide get() = mix(HIGH, f.w - 2 * SIDE, if (whole) 1f else sm(0.12f, 1f, p.v)); val top get() = high.v + drop.v
   /** Its glass on the screen. */
   val box = FloatArray(4)
   private val f get() = stage.frame
+  /**
+   * It comes on the glass that is there already: the pill's, or that of the pop-up which has just become the pill again. Then only what stands on it comes and goes, and the pill's own
+   * words make way (clear). Where no pill stands it is a tick first, that grows into the line and goes back into it.
+   */
+  var whole = false; private set
+  private var pill = false; private val rests get() = pill && abs(top - (f.foot - HIGH)) < 0.5f
+  /** How much glass of its own it needs. And how much of the pill's own words is left under it. */
+  val glass get() = if (!whole) 1f else if (rests) 0f else if (on) 1f else sm(0f, 0.35f, p.v)
+  val clear get() = if (whole && abs(drop.v) < 0.5f) 1 - sm(0f, 0.45f, p.v) else 1f
 
   /** clear: the widget it is about, where that stands on the screen: the line keeps off it. */
-  fun say(t: NoteTold, now: Double, clear: FloatArray?) {
-    val new = told == null; told = t; since = now; until = now + t.ms; if (new) { drop.at(0f); high.at(place(clear)) } else drop.to(0f, 0.40f); p.to(1f, look.spring("note")[0]); if (!t.live) stage.feel(5)
+  fun say(t: NoteTold, now: Double, clear: FloatArray?, out: Boolean = false) {
+    val new = told == null; told = t; since = now; until = now + t.ms; if (new) { drop.at(0f); high.at(place(clear)); whole = out || rests; if (out) p.at(1f) } else drop.to(0f, 0.40f); p.to(1f, look.spring("note")[0]); if (!t.live) stage.feel(5)
   }
   private fun place(clear: FloatArray?): Float { val y = f.foot - HIGH; return if (clear != null && clear[1] + clear[3] > y - 4 && clear[1] < y + HIGH) max(f.top + 96, clear[1] - 12 - HIGH) else y }
-  fun hide() { if (!on) return; press.aim(0f); p.to(0f, look.spring("noteOut")[0]) }
-  fun shut() { p.at(0f); drop.at(0f); press.at(0f); told = null; held = false; pulled = false }
+  fun hide() { if (!on) return; whole = rests && (whole || p.v > 0.9f); press.aim(0f); p.to(0f, look.spring("noteOut")[0]) }
+  fun shut() { p.at(0f); drop.at(0f); press.at(0f); told = null; whole = false; held = false; pulled = false }
   /** So long, in ms, until its time is over. */
   fun left(now: Double) = if (on) max(1.0, until - now) else 1e9
-  /** still: the widgets are at rest, so where the one it is about stands counts. */
-  fun step(now: Double, still: Boolean, clear: FloatArray?) {
+  /** pill: that stands there, at rest. out: the glass it takes over, while that is still on its way. still: the widgets are at rest, so where the one it is about stands counts. */
+  fun step(now: Double, still: Boolean, clear: FloatArray?, pill: Boolean, out: FloatArray?) {
+    this.pill = pill
     if (told == null) return; if (on && now >= until && !held) hide(); if (!on && p.v <= 0.0005f) return shut()
-    if (on && still) high.aim(place(clear)); val s = scale; box[0] = f.px(SIDE + HIGH / 2 * (1 - s)); box[1] = f.px(top + HIGH / 2 * (1 - s)); box[2] = f.px(wide * s); box[3] = f.px(HIGH * s)
+    if (on && still) high.aim(place(clear)); val s = scale; box[0] = f.px(SIDE + HIGH / 2 * (1 - s)); box[1] = f.px(top + HIGH / 2 * (1 - s)); box[2] = f.px(wide * s); box[3] = f.px(HIGH * s); if (whole && out != null) out.copyInto(box)
   }
 
   // ---------- the finger ----------

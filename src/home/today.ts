@@ -131,13 +131,16 @@ export const nameless = (name: string) => ['', 'workout', 'træning'].includes(n
 export interface Session { item?: PlannedItem; name: string; text: string; at: number; end: number; timed: boolean; done: boolean; workout?: Workout; practice?: Practice }
 export function sessionsOf(d: Day): Session[] {
   const ended = new Map(d.records.flatMap((r) => (r.kind === 'session' && r.endedAt !== undefined ? [[r.id, r.endedAt] as const] : [])));
+  // something without its hours was over at the latest when it was written down. By the clock alone it ended "now" the whole day, and hid
+  // the next session and the meals behind "That's wrestling done" until the evening (OnePlus, 31 Dec)
+  const written = (id: string) => { const x = d.records.find((q) => q.id === id), h = [x?.createdAt, x?.updatedAt].map((ms) => (ms === undefined ? -1 : d.hourOf(ms))).find((q) => q >= d.dayStart); return Math.min(h ?? d.real, d.real); };
   const did = (w: Workout, item?: PlannedItem): Session => {
-    const at = w.timed ? d.hourOf(w.at) : 15, name = w.name.trim() || d.L('Workout', 'Træning'), end = ended.has(w.id) ? d.hourOf(ended.get(w.id)!) : at;
+    const at = w.timed ? d.hourOf(w.at) : Math.min(15, written(w.id)), name = w.name.trim() || d.L('Workout', 'Træning'), end = ended.has(w.id) ? d.hourOf(ended.get(w.id)!) : at;
     return { item, name, text: nameless(name) ? d.L('your workout', 'din træning') : name, at: Math.min(at, d.real), end: Math.min(Math.max(end, at), d.real), timed: w.timed, done: true, workout: w };
   };
   const practised = (p: Practice, item?: PlannedItem): Session => {
-    const at = p.startAt !== undefined ? d.hourOf(p.startAt) : timeOf(item?.time) ?? 18, name = p.name ?? sportWord(d, p.type);
-    return { item, name, text: p.name ? low(name) : sportText(d, p.type), at: Math.min(at, d.real), end: Math.min(at + (p.minutes.value ?? 60) / 60, d.real), timed: p.startAt !== undefined || !!item?.time, done: true, practice: p };
+    const by = p.startAt !== undefined ? d.real : written(p.ids[0]), at = p.startAt !== undefined ? d.hourOf(p.startAt) : Math.min(timeOf(item?.time) ?? 18, by), name = p.name ?? sportWord(d, p.type);
+    return { item, name, text: p.name ? low(name) : sportText(d, p.type), at: Math.min(at, d.real), end: Math.min(at + (p.minutes.value ?? 60) / 60, by), timed: p.startAt !== undefined || !!item?.time, done: true, practice: p };
   };
   const out: Session[] = [], used = new Set<string>(), start = usualStart(d.t);
   const timeOf = (time?: string) => { if (!time) return undefined; const [h, m] = time.split(':').map(Number); return (h < Math.max(5, d.dayStart) ? h + 24 : h) + m / 60; };

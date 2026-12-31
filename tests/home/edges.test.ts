@@ -18,7 +18,7 @@ describe('the day is theirs, not the calendar’s', () => {
   it('a practice at half past one belongs to the evening it follows, and is still ahead after midnight', () => {
     const late = [settings(), only('wrestling', '01:30')];
     for (const ms of [at(17, 23), at(18, 0, 30)]) expect(moment(late, ms, 'training').pill, String(ms)).toMatchObject({ t1: 'Wrestling', right: '01:30' });
-    expect(moment([...late, rec('a1', 'activity', at(18, 1, 30), { type: 'wrestling', durationSec: 3600, day: '2026-12-17' })], at(18, 3), 'training').pill).toMatchObject({ t1: 'Wrestling', t2: '24 Dec' });
+    expect(moment([...late, rec('a1', 'activity', at(18, 2, 30), { type: 'wrestling', durationSec: 3600, day: '2026-12-17' })], at(18, 3), 'training').pill).toMatchObject({ t1: 'Wrestling', t2: '24 Dec' });
   });
   it('a workout at one at night settles the day before, not the new one', () => {
     const late = rec('w', 'session', at(18, 1), { name: 'Pull', state: 'finished', events: [], routineId: 'r-pull', startedAt: at(18, 1), endedAt: at(18, 2), pausedMs: 0 });

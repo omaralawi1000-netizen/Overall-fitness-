@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { homeDay } from '../../src/home/home';
 import { clockAt, type Lang } from '../../src/home/today';
-import { at, DAYS, food, full, night, practice, rec, TZ, underWay, workout } from './log';
+import type { AnyRecord } from '../../src/engine/model';
+import { at, DAYS, food, full, night, plan, practice, rec, TZ, underWay, workout } from './log';
 
 const read = (name: string, lang: Lang = 'en') => homeDay(DAYS[name].records, { ...DAYS[name], tz: TZ, lang });
 /** The moment that is on, in one line: number, label | sentence | what the pill offers. */
@@ -146,6 +147,38 @@ describe('what stands together has to agree', () => {
       const d = homeDay(day.records, { ...day, now: at(17, 16, min) + sec * 1000, tz: TZ, lang: 'en' });
       expect(d.moments[d.now].n, `16:${min}:${sec}`).toBe(left);
     }
+  });
+  describe('a session without its hours is over when it was written down, and the day goes on (OnePlus, 31 Dec)', () => {
+    const base = [...full.filter((r) => r.id !== 'plan'), night(17, [22, 52], [6, 32])];
+    const did = (h: number, more: object = {}) => ({ ...rec('did', 'activity', at(17, h), { type: 'wrestling', day: '2026-12-17', durationSec: 5400 }), ...more });
+    const sports = (types: string[], times: object = {}) => plan({ weekly: { 6: 'r-push' }, activities: { 4: types }, sportTimes: { 4: times } });
+    const on = (records: AnyRecord[], h: number, min = 0, lang: Lang = 'en') => { const d = homeDay([...base, ...records], { now: at(17, h, min), tz: TZ, lang }); return { now: d.moments[d.now], training: d.moments.find((m) => m.key === 'training')! }; };
+    it('Pull is not hidden by a morning’s wrestling, and lunch has its turn', () => {
+      const day = [plan(), did(8)], first = on(day, 8, 10), pull = on(day, 15);
+      expect([first.now.key, first.now.say[0], first.now.then]).toEqual(['training', 'That’s wrestling done for today.', ['Pull is still to come today.']]);
+      expect(on(day, 8, 10, 'da').now.then).toEqual(['Du mangler stadig Pull i dag.']);
+      expect(on(day, 12, 30).now.key).toBe('lunch');
+      expect([pull.now.key, pull.now.pill?.b?.act]).toEqual(['training', 'start']);
+    });
+    it('a second sport keeps its place, with and without a time', () => {
+      expect(on([sports(['wrestling', 'judo']), did(8)], 11).training.say[0]).toBe('Judo is on for today.');
+      const run = [sports(['wrestling'], { wrestling: '18:30' }), did(8, { type: 'running' })];
+      expect(on(run, 8, 10).now.then).toEqual(['Wrestling is at 18:30.']);
+      expect(on(run, 18).now.say[0]).toContain('Wrestling at 18:30.');
+    });
+    it('the only one of the day doesn’t hide the meals', () => {
+      const day = [sports(['wrestling']), did(8)];
+      expect(on(day, 8, 10).now.then).toBeUndefined();
+      expect([on(day, 12, 30).now.key, on(day, 19).now.key]).toEqual(['lunch', 'dinner']);
+    });
+    it('a workout without its hours neither', () => {
+      const legs = rec('legs', 'session', at(17, 8), { day: '2026-12-17', name: 'Legs', state: 'finished', events: [], pausedMs: 0 });
+      expect(on([sports(['wrestling'], { wrestling: '18:30' }), legs], 14).training.say[0]).toContain('Wrestling at 18:30.');
+    });
+    it('one moved here from yesterday was over when it was moved', () => {
+      const day = [plan(), did(8, { createdAt: at(16, 21), updatedAt: at(17, 9) })];
+      expect([on(day, 9, 10).now.key, on(day, 12, 30).now.key]).toEqual(['training', 'lunch']);
+    });
   });
   it('nobody is sent for a walk at bedtime', () => {
     const late = homeDay(DAYS['late, all done'].records, { ...DAYS['late, all done'], tz: TZ, lang: 'en' });

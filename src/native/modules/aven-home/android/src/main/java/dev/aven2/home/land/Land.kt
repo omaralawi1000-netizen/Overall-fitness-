@@ -185,7 +185,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   private fun light(dt: Float, input: LandInput) {
     lat = input.lat
     val s = still; ms = input.sceneMs; tonight = Sky.night(ms, zone, round(input.lon.toDouble())); val time = s?.time ?: clock
-    if (s != null) { sun.el = s.sunEl; sun.az = s.sunAz } else Sky.sun(ms, input.lat.toDouble(), input.lon.toDouble(), sun)
+    if (s != null) { sun.el = s.sunEl; sun.az = s.sunAz } else Sky.sun(ms, input.lat.toDouble(), input.lon.toDouble(), sun).also { it.el = min(it.el, input.sunTop) }
     if (s?.moonEl != null) { moon.el = s.moonEl; moon.az = s.moonAz; moon.inc = s.moonInc; moon.lst = s.lst } else Sky.moon(ms, input.lat.toDouble(), input.lon.toDouble(), moon)
     val el = sun.el; tDay = sm(1f, 9f, el); twi = sm(0.5f, -3.5f, el); nl = sm(-2.5f, -9f, el); ns = sm(-1f, -11f, el)
     hour = s?.hour ?: Calendar.getInstance(zone).let { it.timeInMillis = ms.toLong(); it.get(Calendar.HOUR_OF_DAY) + it.get(Calendar.MINUTE) / 60f }
