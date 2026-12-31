@@ -7,12 +7,12 @@ import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import type { AnyRecord, FoodItem, Lesson } from '../../../engine/model';
 import { itemFood, savedItems, recipeNumbers } from '../../../food/items';
-import { readFood, readyItems, type FoodPick, type LogItem } from '../../../food/log';
+import { lentSlice, readFood, readyItems, type FoodPick, type LogItem } from '../../../food/log';
 import { searchOnline } from '../../../food/online';
 import { searchFoods, withoutAmount } from '../../../food/search';
 import type { Usual } from '../../../food/recent';
-import { sourceBadge, startQty } from '../../../food/day';
-import { foodName, portionName } from '../../../food/library';
+import { quantityLabel, sourceBadge, startQty } from '../../../food/day';
+import { foodName } from '../../../food/library';
 import type { Food } from '../../../food/types';
 import { APP_LANG } from '../../lang';
 import { countOf } from '../../../engine/units';
@@ -54,9 +54,9 @@ export function Search({ look, records, ctx, three, was, onLeft, pickOnly, onPic
 
   const query = q.trim();
   // several foods or an amount in what was typed: read it as words and offer to log them together
-  const words = useMemo(() => (!pickOnly && /\d|\b(og|and|to|tre|two|three|en|et|a|an)\b|,/i.test(query) ? readFood(query, { boost: ctx.boost, extra: ctx.extra }) : null), [query, ctx, pickOnly]);
+  const words = useMemo(() => (!pickOnly && /\d|\b(og|and|to|tre|two|three|en|et|a|an)\b|,/i.test(query) ? heard(query, ctx) : null), [query, ctx, pickOnly]);
   const ready = words ? readyItems(words) : [];
-  const showWords = !!words && words.picks.length > 0 && (words.picks.length + words.unread.length > 1 || words.picks.some((p) => p.qty));
+  const showWords = !!words && words.picks.length > 0 && (words.picks.length + words.unread.length > 1 || words.picks.some((p) => p.qty || p.problem === 'needsGrams'));
   // the list looks for the food, not for its amount: "200 g skyr" also found a gin and a salmon called "200 G"
   const name = withoutAmount(query);
   const hits = useMemo(() => (name ? searchFoods(name, { boost: ctx.boost, extra: ctx.extra, limit: 40 }).map((h) => h.food) : []), [name, ctx]);
@@ -236,6 +236,11 @@ function ItemRow({ item, look, onPress, onLongPress }: { item: FoodItem; look: F
   );
 }
 
+const heard = (query: string, ctx: SearchCtx) => {
+  const r = readFood(query, { boost: ctx.boost, extra: ctx.extra });
+  return { ...r, picks: r.picks.map(lentSlice) };
+};
+
 /** "200 g skyr og to æg": each part as it was read, with what's sure and what needs a pick. */
 function Words({ picks, unread, ready, look, onLog, onPick, onLookFor }: { picks: FoodPick[]; unread: string[]; ready: LogItem[]; look: FoodLook; onLog: () => void; onPick: (f: Food) => void; onLookFor: (q: string) => void }) {
   const ink = look.ink;
@@ -251,7 +256,7 @@ function Words({ picks, unread, ready, look, onLog, onPick, onLookFor }: { picks
             <Press label={p.problem === 'needsGrams' ? 'Give the amount' : 'Pick the food'} onPress={() => (p.problem === 'needsGrams' && p.food ? onPick(p.food) : onLookFor(p.row.query))}>
               <Text style={[styles.rowSub, styles.ask, { color: look.meter.near }]}>{p.problem === 'needsGrams' ? 'how much?' : p.problem === 'unsure' ? 'which one?' : 'not found, search'}</Text>
             </Press>
-          ) : <Text style={[styles.rowSub, { color: ink.soft }]}>{p.qty ? qtyText(p) : ''}{p.estimated ? ' · about' : ''}</Text>}
+          ) : <Text style={[styles.rowSub, { color: ink.soft }]}>{p.food && p.qty ? `${p.estimated && p.qty.unit !== 'portion' ? 'about ' : ''}${quantityLabel(p.food, p.qty, APP_LANG)}` : ''}</Text>}
         </View>
       ))}
       {/* words not read as a food ("kaffe" in "200 g skyr og kaffe"): shown, never dropped without a word */}
@@ -266,12 +271,6 @@ function Words({ picks, unread, ready, look, onLog, onPick, onLookFor }: { picks
       {ready.length ? <Button ink={ink} label={ready.length === picks.length + unread.length ? `Log ${ready.length === 1 ? 'it' : `all ${ready.length}`}` : `Log the ${ready.length} that are sure`} onPress={onLog} style={{ marginTop: 10, height: 48 }} /> : null}
     </Animated.View>
   );
-}
-function qtyText(p: FoodPick): string {
-  const q = p.qty!;
-  if (q.unit !== 'portion') return `${q.amount} ${q.unit}`;
-  const portion = p.food?.portions.find((x) => x.id === q.portionId);
-  return `${q.amount} × ${portion ? portionName(portion, APP_LANG) : 'portion'}`;
 }
 
 /** A barcode drawn in four strokes, so no icon file is needed. */

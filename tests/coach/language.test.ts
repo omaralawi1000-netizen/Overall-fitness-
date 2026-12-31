@@ -16,6 +16,11 @@ describe('the language of a Coach receipt', () => {
     expect(turnLanguage('8 × 82', 'da')).toBe('da');
     expect(turnLanguage('OK', 'en')).toBe('en');
     expect(turnLanguage('Thursday', 'da')).toBe('en');
+    // what he counts in says it, when no everyday word does (OnePlus, 31 Dec); a food's name alone goes on as before
+    const english = [{ role: 'person' as const, text: 'I ate the bread' }];
+    expect(turnLanguage('2 skiver rugbrod', 'en', english)).toBe('da');
+    expect(turnLanguage('2 slices rugbrød', 'da')).toBe('en');
+    expect(turnLanguage('200 g skyr', 'en', english)).toBe('en');
   });
 
   it.each([

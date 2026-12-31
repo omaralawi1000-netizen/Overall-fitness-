@@ -4,7 +4,7 @@ import type { FoodLog } from '../../src/engine/model';
 import { Engine } from '../../src/engine/engine';
 import { foodById } from '../../src/food/library';
 import { amountFirst } from '../../src/food/search';
-import { changeFood, defaultMeal, logFoods, measure, readFood, readyItems, removeFoods, scale } from '../../src/food/log';
+import { changeFood, defaultMeal, lentSlice, logFoods, measure, readFood, readyItems, removeFoods, scale } from '../../src/food/log';
 import { fresh, TZ } from '../engine/helpers';
 
 const skyr = foodById('dtu:1693')!; // Skyr, 0.2 % fedt
@@ -45,7 +45,7 @@ describe('logging through the engine', () => {
     const { e, idb, name, c } = await fresh();
     c.set(at);
     const a = action(logFoods([{ food: skyr, qty: { amount: 200, unit: 'g' } }, { food: egg, qty: { amount: 2, unit: 'portion', portionId: 'p0' } }], when));
-    expect(a.label).toBe('Logged 200 g Skyr, 0.2 % fat and 2 × 1 egg ~55 g Eggs, chicken, free-range (outdoor) hens, raw');
+    expect(a.label).toBe('Logged 200 g Skyr, 0.2 % fat and 2 × egg (about 110 g) Eggs, chicken, free-range (outdoor) hens, raw');
     expect((await e.run(a).result).status).toBe('saved');
     e.close?.();
     const again = await Engine.open({ idb, name, now: c.now, tz: () => TZ });
@@ -204,6 +204,22 @@ describe('never a confident wrong log', () => {
     const rec = { id: 'x', kind: 'food', name: 'Imported', meal: 'lunch', dataSource: 'custom', portion: { amount: 100, unit: 'g' }, grams: 100, estimated: false, nutrients: { kcal: 200 } } as unknown as FoodLog;
     expect(changeFood(rec, { qty: { amount: -100, unit: 'g' } })).toEqual({ error: 'an amount must be more than 0' });
     expect(changeFood(rec, { qty: { amount: 0, unit: 'g' } })).toHaveProperty('error');
+  });
+});
+
+describe('slices of a bread that has no slice of its own (OnePlus, 31 Dec)', () => {
+  const said = (text: string, id: string) => readFood(text, { boost: (f) => (f.id === id ? 0.5 : 0) }).picks[0];
+  it('takes the weight of a slice from the bread of the same name, as an estimate in grams', () => {
+    const p = said('2 skiver rugbrod', 'dtu:413');
+    expect([p.food?.id, p.problem]).toEqual(['dtu:413', 'needsGrams']);
+    expect(lentSlice(p)).toMatchObject({ food: { id: 'dtu:413' }, qty: { amount: 90, unit: 'g' }, estimated: true });
+    expect(lentSlice(p).problem).toBeUndefined();
+  });
+  it('leaves what is sure, and what is not slices, alone', () => {
+    const sure = readFood('2 skiver rugbrød').picks[0];
+    expect(lentSlice(sure)).toBe(sure);
+    const glass = said('2 glas rugbrod', 'dtu:413');
+    expect(lentSlice(glass)).toBe(glass);
   });
 });
 

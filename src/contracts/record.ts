@@ -14,7 +14,7 @@ import type { AnyRecord, Rest, Session, SetDone, SetPlan, Slot, WorkSet } from '
 import type { NewRecord, Op } from '../engine/plan';
 import { dayKeyAt } from '../engine/time';
 import { deepEqual } from '../engine/util';
-import { beginPlanned, cameBack, discardSession, finishAtLastSet, finishSession, FORGOTTEN_AFTER_MS, pausedUntil, pauseSession, restTaken, resumeSession, startSession, untickSet } from '../engine/workout';
+import { beginPlanned, cameBack, discardSession, finishAtLastSet, finishSession, FORGOTTEN_AFTER_MS, noLastRest, pausedUntil, pauseSession, restTaken, resumeSession, startSession, untickSet } from '../engine/workout';
 import { SURFACE_SOURCE } from './commands';
 import type { CoreRest, CoreSet, JournalLine, Numbers } from './journal';
 
@@ -258,7 +258,7 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
       if (!open || records.some((r) => r.kind === 'set' && !r.deleted && r.sessionId === session.id && !!r.done && r.done.at > line.atWall + 1000)) return [];
       // he took every set he did out in the app since: nothing is left in it, and it is thrown away, as the app's own Finish does
       const did = records.filter((r) => r.kind === 'set' && r.sessionId === session.id && r.done);
-      return ef.ended === 'discarded' || (did.length && did.every((r) => r.deleted)) ? discardSession(session, line.atWall) : ef.end === 'lastSet' ? finishAtLastSet(records, session) : finishSession(session, line.atWall);
+      return ef.ended === 'discarded' || (did.length && did.every((r) => r.deleted)) ? discardSession(session, line.atWall) : [...(ef.end === 'lastSet' ? finishAtLastSet(records, session) : finishSession(session, line.atWall)), ...noLastRest(records, session.id)];
     }
     case 'clock.moved':
       // set: every time moves with it, the rest's too; restarted: only the rest was timed again

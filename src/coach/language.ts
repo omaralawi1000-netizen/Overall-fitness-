@@ -8,6 +8,9 @@ export type CoachLanguage = 'en' | 'da';
 const danish = new Set('jeg mig min mit mine du din dit dine det den de dig er har havde vil kan skal må ikke og eller men til på fra med om af et en gange ugen hvad kun en et også lige igen sidste glem glemte vent spist fik fået tog drukket begge hvor hvordan hvornår hvorfor noget mere lidt kun nu her ja nej tak flyt flytte loggede husk ændr sæt fortryd minutter tilbage vand vægt vejede spiste drak fredag torsdag onsdag tirsdag mandag lørdag søndag tabe tabt bedre stærkere blive være træne træner træning spille spiller sove'.split(' '));
 const english = new Set('that this those these them they we he she and then one two three four five make another last just about got too also again wait forgot forget skip actually both me my mine you your it the a an is are have had will would can should not and or but on from with of what where how when why some more less only now here yes no please move remember change set undo minutes left water weight weighed ate drank friday thursday wednesday tuesday monday saturday sunday want lose better stronger'.split(' '));
 
+const DANISH_COUNTS = /^(?:skiver?|stykker?|glas|kop(?:per)?|dåser?|flasker?|håndfuld|skefuld|spsk|tsk|bægre?|bæger|pakker?|poser?|skåle?|tallerken(?:er)?)$/u;
+const ENGLISH_COUNTS = /^(?:slices?|pieces?|glass(?:es)?|cups?|cans?|bottles?|handfuls?|spoonfuls?|tbsp|tsp|packs?|bags?|bowls?|plates?)$/u;
+
 function languageIn(text: string): CoachLanguage | undefined {
   const request = /\b(?:reply|respond|answer|write|svar|besvar|skriv)\s+(?:(?:please|venligst)\s+)?(?:(?:in|på)\s+)?(english|engelsk|danish|dansk)\b/giu;
   const asks = [...text.matchAll(request)].at(-1);
@@ -21,6 +24,8 @@ function languageIn(text: string): CoachLanguage | undefined {
     if (danish.has(word)) da++;
     if (english.has(word)) en++;
   }
+  // "2 skiver rugbrod" has none of those: what he counts in says it, when nothing else does
+  if (da === en) for (const word of tokens) { if (DANISH_COUNTS.test(word)) da++; if (ENGLISH_COUNTS.test(word)) en++; }
   return da > en ? 'da' : en > da ? 'en' : undefined;
 }
 

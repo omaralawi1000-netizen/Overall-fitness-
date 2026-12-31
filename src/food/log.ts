@@ -14,7 +14,7 @@ import { parseFood, rowQuantity, type FoodRow, type Quantity } from '../engine/p
 import { dayKeyAt, wallClock } from '../engine/time';
 import { newId } from '../engine/util';
 import { repeatTapsOf } from '../engine/planned-meals';
-import { foodById, foodName, loggedName, loggedPortion } from './library';
+import { foodById, foodName, loggedName, loggedPortion, portionCountText } from './library';
 import { amountFirst, fatFits, saidFat, searchFoods, type SearchOptions } from './search';
 import type { Food } from './types';
 
@@ -128,7 +128,7 @@ export function foodRecord(item: LogItem, w: When): { record: NewRecord } | { er
 }
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
-const amountText = (r: Pick<FoodLog, 'portion' | 'foodRef'>) => (r.portion.unit === 'portion' ? `${fmt(r.portion.amount)} × ${loggedPortion(r) ?? 'portion'}` : `${fmt(r.portion.amount)} ${r.portion.unit}`);
+const amountText = (r: Pick<FoodLog, 'portion' | 'foodRef' | 'grams' | 'ml'>) => (r.portion.unit === 'portion' ? portionCountText(r.portion.amount, loggedPortion(r) ?? 'portion', 'en', r) : `${fmt(r.portion.amount)} ${r.portion.unit}`);
 const listText = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 
 /** One action that logs one or more foods together ("200 g skyr og to æg" is one Undo). */
@@ -258,6 +258,21 @@ export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' 
     return pickOf(row, best.food, alternatives);
   });
   return { picks, unread: u.kind === 'ask' ? (u.unread ?? []) : [], ...(food.meal ? { meal: food.meal } : {}) };
+}
+
+/**
+ * "2 skiver" of a bread that doesn't say what a slice weighs (a pack from the shop, a bread logged in grams before): a slice
+ * of the library's own bread of that name stands in, as an estimate in grams that is shown before it is logged. Slices only:
+ * a "piece" of one chicken is nothing like a piece of another. For the screens; the Coach asks.
+ */
+export function lentSlice(p: FoodPick): FoodPick {
+  if (p.problem !== 'needsGrams' || !p.food || p.food.basis !== 'g' || p.row.countWord !== 'slice') return p;
+  const head = (f: Food) => f.name.toLowerCase().split(/[ ,]/)[0];
+  for (const f of p.alternatives) {
+    const q = f.basis === 'g' && head(f) === head(p.food) ? rowQuantity(p.row, f).qty : null, grams = q && measure(f, q)?.grams;
+    if (grams) return { row: p.row, food: p.food, qty: { amount: Math.round(grams), unit: 'g' }, estimated: true, alternatives: p.alternatives };
+  }
+  return p;
 }
 
 /** The parts of a reading that are ready to log, as items (the rest need a pick or a gram amount first). */

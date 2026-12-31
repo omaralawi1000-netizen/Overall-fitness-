@@ -94,6 +94,21 @@ describe('recording the journal into history', () => {
     expect(s3.restAfter).toBeUndefined();
   });
 
+  it('a Done taken back on the watch or the lock screen: the rest before it runs on to the next one, and none stands after the last', async () => {
+    const at = (sec: number) => ({ atWall: file.defaults.atWall + sec * 1000, atMono: file.defaults.atMono + sec * 1000 });
+    const e = await eng(), core = new ReferenceCore();
+    for (const s of [file.start, { requestId: '1', command: 'set.done', forRev: 1, source: 'watch', params: { setId: 's1' }, ...at(60) },
+      { requestId: '2', command: 'set.done', forRev: 2, source: 'lock', params: { setId: 's2' }, ...at(79) },
+      { requestId: '3', command: 'undo.last', forRev: 3, source: 'screen', params: {}, ...at(82) },
+      { requestId: '4', command: 'set.done', forRev: 4, source: 'watch', params: { setId: 's2' }, ...at(107) },
+      { requestId: '5', command: 'set.done', forRev: 5, source: 'screen', params: { setId: 's3' }, ...at(117) },
+      { requestId: '6', command: 'undo.last', forRev: 6, source: 'screen', params: {}, ...at(119) },
+      { requestId: '7', command: 'workout.finish', forRev: 7, source: 'screen', params: {}, ...at(130) }]) expect(core.handle(req(s)).status).toBe('accepted');
+    await recordJournal(e, core.lines, { tz: TZ });
+    const [s1, s2] = sets(e) as WorkSet[];
+    expect(s1.restAfter).toMatchObject({ sec: 47 }); expect(s2.done).toBeTruthy(); expect(s2.restAfter).toBeUndefined();
+  });
+
   it('Done or Pause on the lock screen after hours away: the hours are a pause, not training', async () => {
     const t0 = file.defaults.atWall, MIN = 60_000, later = (min: number) => ({ atWall: t0 + min * MIN, atMono: file.defaults.atMono + min * MIN });
     for (const [command, params] of [['set.done', { setId: 's2' }], ['workout.pause', {}]] as const) {
