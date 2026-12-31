@@ -10,7 +10,7 @@ import { Engine } from '../engine/engine';
 import type { Action } from '../engine/model';
 import type { Op } from '../engine/plan';
 import { dayKeyAt, deviceTz } from '../engine/time';
-import { openDrafts, setsOf, startSession, finishSession, abandonSession } from '../engine/workout';
+import { openDrafts, setsOf, startSession, finishSession, noLastRest, abandonSession } from '../engine/workout';
 import type { AnyRecord, FoodLog, Session } from '../engine/model';
 
 export interface SnapSet { kg: number; reps: number; done: boolean }
@@ -64,7 +64,7 @@ export function finishOps(records: AnyRecord[], id: string, now: number): Op[] {
   if (!s) return [];
   const ops: Op[] = [];
   setsOf(records, id).forEach((h) => h.sets.forEach((x) => { if (!x.done && !x.skipped) ops.push({ op: 'update', id: x.id, set: { skipped: true } }); }));
-  return [...ops, ...finishSession(s, now)];
+  return [...ops, ...finishSession(s, now), ...noLastRest(records, id)];
 }
 
 /** A workout the engine still holds as open (started and never finished), for resuming after the app was closed. */

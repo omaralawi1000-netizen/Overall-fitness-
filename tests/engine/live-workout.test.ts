@@ -62,6 +62,29 @@ describe('the running workout, one function per tap', () => {
     expect(w.set('p1').restAfter).toBeUndefined();
   });
 
+  it('a set ticked by mistake and taken back: the rest before it goes on to the next Done; nothing rests after the last set', async () => {
+    const w = await workout();
+    await w.run((c) => live.doneSet(c, 'a1')); w.c.tick(19_000);
+    await w.run((c) => live.doneSet(c, 'a2')); w.c.tick(4_000);
+    await w.run((c) => live.undoneSet(c, 'a2')); w.c.tick(24_000);
+    await w.run((c) => live.doneSet(c, 'a2'));
+    expect(w.set('a1').restAfter).toEqual({ sec: 47, planSec: 90 });
+    // pressed Start: that rest is over, whatever is ticked by mistake after it
+    w.c.tick(60_000); await w.run((c) => live.skipRest(c, 'w')); w.c.tick(20_000);
+    await w.run((c) => live.doneSet(c, 'p1')); await w.run((c) => live.undoneSet(c, 'p1')); w.c.tick(9_000);
+    await w.run((c) => live.doneSet(c, 'p1'));
+    expect(w.set('a2').restAfter).toEqual({ sec: 60, planSec: 90, started: true });
+    // taken back an hour later: he was away, and no half rest is left
+    w.c.tick(10_000); await w.run((c) => live.doneSet(c, 'u1')); await w.run((c) => live.undoneSet(c, 'u1'));
+    expect(w.set('p1').restAfter).toMatchObject({ sec: 10 });
+    w.c.tick(3_600_000); await w.run((c) => live.doneSet(c, 'u1')); expect(w.set('p1').restAfter).toBeUndefined();
+    // the last one: ticked, taken back, and the workout is over
+    await w.run((c) => live.undoneSet(c, 'u1')); await w.run((c) => live.undoneSet(c, 'p1')); await w.run((c) => live.doneSet(c, 'p1'));
+    w.c.tick(10_000); await w.run((c) => live.doneSet(c, 'u1')); await w.run((c) => live.undoneSet(c, 'u1'));
+    await w.run((c) => finishWorkout(c, 'w'));
+    expect(w.set('p1').restAfter).toBeUndefined(); expect(w.set('a1').restAfter).toMatchObject({ sec: 47 });
+  });
+
   it('Done on a paused workout carries on with it, in one step and one Undo', async () => {
     const w = await workout();
     await w.run((c) => live.pauseWorkout(c, 'w'));

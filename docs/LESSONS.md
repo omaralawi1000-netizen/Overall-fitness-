@@ -61,6 +61,9 @@ Facts and taste learned the hard way (Oct 2026). Not old CSS rules: the new desi
 41. WAAPI commitStyles on interrupt leaves inline styles behind (it kept a record overlay stuck). Cancel instead, and always give explicit start keyframes.
 42. A scrim with a higher z-index than a tray swallowed every tap inside the tray. Check stacking order whenever a scrim and a tray coexist.
 
+## Building the native app (React Native 0.88 on Android)
+- **A plain `View` with round corners and no colour yet comes out square when it gets its colour** (31 Dec: the kg and reps boxes after a tick was taken back, the dot under a day on Food). With nothing to draw it is folded away; the moment it gets a colour it is made anew from the last change only, and that change doesn't say its corners. Rule: a view whose colour or border comes and goes keeps `collapsable={false}`.
+
 ## Old taste (history, not rules: Omar, 1 Nov)
 Kept as background only. 35 (one tap ticks a set) and 36 (seamless settle) live on as tests in docs/TASTE.md.
 30. Any warm or orange tint on a surface reads as orange. Colour goes on tappable or meaningful things only.

@@ -14,7 +14,7 @@ import { fmtNum } from '../engine/units';
 import { momentOn } from '../engine/when';
 import { newId } from '../engine/util';
 import { foodByDay, nutrientState, type DayFood } from './totals';
-import { loggedName, loggedPortion } from './library';
+import { loggedName, loggedPortion, portionCountText, portionName } from './library';
 import { measure, scale, type Quantity } from './log';
 import type { Food } from './types';
 
@@ -49,14 +49,20 @@ const live = <T extends AnyRecord>(records: AnyRecord[], kind: T['kind']) => rec
 export const settingsOf = (records: AnyRecord[]) => live<Settings>(records, 'settings')[0];
 
 const n1 = (v: number) => String(Math.round(v * 10) / 10).replace(/\.0$/, '');
-/** "150 g", "2 × 1 æg ~55 g", "330 ml" */
+/** "150 g", "2 × æg (ca. 110 g)", "330 ml" */
 export function amountLabel(r: Pick<FoodLog, 'portion' | 'grams' | 'foodRef'>, lang: 'en' | 'da' = 'en'): string {
   const p = r.portion;
   if (p.unit === 'portion' || p.unit === 'piece') {
-    const label = loggedPortion(r, lang) ?? (p.unit === 'piece' ? 'piece' : 'portion');
-    return p.amount === 1 ? label : `${n1(p.amount)} × ${label}`;
+    return portionCountText(p.amount, loggedPortion(r, lang) ?? (p.unit === 'piece' ? 'piece' : 'portion'), lang, r);
   }
   return `${n1(p.amount)} ${p.unit}`;
+}
+
+/** The same for an amount that isn't logged yet. */
+export function quantityLabel(food: Food, q: Quantity, lang: 'en' | 'da' = 'en'): string {
+  if (q.unit !== 'portion') return `${n1(q.amount)} ${q.unit}`;
+  const p = food.portions.find((x) => x.id === q.portionId);
+  return portionCountText(q.amount, p ? portionName(p, lang) : 'portion', lang, measure(food, q) ?? {});
 }
 
 export function dayView(records: AnyRecord[], day: string): DayView {

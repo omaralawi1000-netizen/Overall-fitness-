@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Quantity } from '../../../food/log';
 import { dialFor, preview, sourceBadge, MEALS, mealName } from '../../../food/day';
-import { foodName, portionName } from '../../../food/library';
+import { foodName, portionName, portionUnit } from '../../../food/library';
 import type { Food } from '../../../food/types';
 import { APP_LANG } from '../../lang';
 import { Press } from '../../ui/Press';
@@ -27,7 +27,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, pickLabel = 'Add 
   const dial = useMemo(() => dialFor(qty), [qty.unit, qty.unit === 'portion' ? qty.portionId : '']); // eslint-disable-line react-hooks/exhaustive-deps
   const p = preview(food, qty);
   const portion = qty.unit === 'portion' ? food.portions.find((x) => x.id === qty.portionId) : undefined;
-  const unitLabel = portion ? shortPortion(portionName(portion, APP_LANG)) : qty.unit;
+  const unitLabel = portion ? shortPortion(portionUnit(portionName(portion, APP_LANG))) : qty.unit;
   const typical = food.source === 'approx' || food.estimated || (portion && !portion.verified);
 
   // switching units keeps the amount you had: 2 eggs (110 g) become 110 g, never 2 g
@@ -62,7 +62,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, pickLabel = 'Add 
         <Dial dial={dial} value={qty.amount} unitLabel={unitLabel} ink={ink} accent={look.meter.under}
           onChange={(v) => setQty((q) => ({ ...q, amount: v }))} />
         <Text style={[styles.grams, { color: ink.soft }]}>
-          {portion && p?.grams ? `about ${Math.round(p.grams)} g` : ' '}
+          {portion && p ? (food.basis === 'ml' && p.ml ? `about ${Math.round(p.ml)} ml` : p.grams ? `about ${Math.round(p.grams)} g` : ' ') : ' '}
         </Text>
       </View>
 
@@ -83,18 +83,18 @@ export function Amount({ food, initial, meal: firstMeal, mode, pickLabel = 'Add 
       </View>
       {!p ? <Text style={[styles.small, { color: look.danger, marginTop: 8 }]}>This amount can't be worked out for this food. Pick grams.</Text> : null}
 
-      {mode !== 'pick' && (
-        <View style={[styles.chips, { marginTop: 18 }]}>
-          {MEALS.map((m) => <Chip key={m} label={mealName(m)} on={meal === m} onPress={() => setMeal(m)} ink={ink} />)}
-        </View>
-      )}
-
       <Text style={[styles.per, { color: ink.soft }]}>
         Per 100 {food.basis}: {food.per100.kcal !== undefined ? `${Math.round(food.per100.kcal)} kcal` : 'kcal unknown'}
         {food.per100.protein !== undefined ? ` · ${Math.round(food.per100.protein * 10) / 10} g protein` : ''}
       </Text>
     </ScrollView>}</Scrolls>
     <View style={styles.foot}>
+      {/* the meal stands with the button: a long name pushed the chosen one half out of sight (OnePlus, 31 Dec) */}
+      {mode !== 'pick' && (
+        <View style={[styles.chips, { marginTop: 0 }]}>
+          {MEALS.map((m) => <Chip key={m} label={mealName(m)} on={meal === m} onPress={() => setMeal(m)} ink={ink} />)}
+        </View>
+      )}
       <Button ink={ink} disabled={!p}
         label={mode === 'edit' ? 'Save' : mode === 'pick' ? pickLabel : `Log${p?.nutrients.kcal !== undefined ? ` · ${Math.round(p.nutrients.kcal)} kcal` : ''}`}
         onPress={() => onDone(qty, meal)} />

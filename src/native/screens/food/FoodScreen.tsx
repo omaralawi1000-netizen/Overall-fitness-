@@ -374,7 +374,7 @@ function Strip({ strip, day, today, look, onPick, coming }: { strip: ReturnType<
         <Press key={d.day} label={d.day} onPress={() => onPick(d.day)} style={[styles.stripDay, { opacity: d.future ? 0.35 : 1 }]}>
           <Text style={[styles.stripLetter, { color: ink.soft }]}>{d.letter}</Text>
           <Text style={[styles.stripDate, { color: ink.ink }]}>{d.date}</Text>
-          <View style={[styles.mark, d.status === 'complete' ? { backgroundColor: look.meter.under } : d.status === 'partial' ? { backgroundColor: ink.soft } : null]} />
+          <View collapsable={false} style={[styles.mark, d.status === 'complete' ? { backgroundColor: look.meter.under } : d.status === 'partial' ? { backgroundColor: ink.soft } : null]} />
         </Press>
       ))}
     </Animated.View>

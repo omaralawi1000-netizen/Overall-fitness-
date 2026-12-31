@@ -7,8 +7,8 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanim
 import type { FoodItem, Nutrients } from '../../../engine/model';
 import type { LogItem } from '../../../food/log';
 import type { OwnFoodInput } from '../../../food/items';
-import { preview } from '../../../food/day';
-import { foodName, portionName } from '../../../food/library';
+import { preview, quantityLabel } from '../../../food/day';
+import { foodName } from '../../../food/library';
 import { APP_LANG } from '../../lang';
 import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
@@ -146,7 +146,7 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
             <SwipeRow label={foodName(it.food, APP_LANG)} danger={look.danger} onPress={() => {}} onRemove={() => { setGone({ it, at: i }); setDraft((d) => ({ ...d, items: d.items.filter((x) => x !== it) })); }}>
               <View style={styles.ing}>
                 <Text numberOfLines={1} style={[styles.ingName, { color: ink.ink }]}>{foodName(it.food, APP_LANG)}</Text>
-                <Text style={[styles.ingSub, { color: ink.soft }]}>{qtyLabel(it)} · {pv?.nutrients.kcal !== undefined ? `${Math.round(pv.nutrients.kcal)} kcal` : '?'}</Text>
+                <Text style={[styles.ingSub, { color: ink.soft }]}>{quantityLabel(it.food, it.qty, APP_LANG)} · {pv?.nutrients.kcal !== undefined ? `${Math.round(pv.nutrients.kcal)} kcal` : '?'}</Text>
               </View>
             </SwipeRow>
           </Animated.View>
@@ -171,13 +171,6 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
   );
 }
 export const cookedGrams = (d: RecipeDraft) => num(d.cooked);
-
-function qtyLabel(it: LogItem) {
-  const q = it.qty;
-  if (q.unit !== 'portion') return `${q.amount} ${q.unit}`;
-  const p = it.food.portions.find((x) => x.id === q.portionId);
-  return `${q.amount} × ${p ? portionName(p, APP_LANG) : 'portion'}`;
-}
 
 const styles = StyleSheet.create({
   field: { borderBottomWidth: 1, paddingTop: 12, paddingBottom: 6 },

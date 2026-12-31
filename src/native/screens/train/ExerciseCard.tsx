@@ -80,7 +80,8 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
       )}
       <Press label={cells.map((c) => c.join(' ')).join(', ')} onPressAt={(share) => onEdit(r.set, cells.length > 1 && share > 0.5 ? 1 : 0)} style={s.cells}>
         {cells.map(([v, u], i) => (
-          <View key={i} style={[s.cell, !done && s.cellOpen]}>
+          // always a view of its own: one that gets its colour later is made anew by the phone without its corners (OnePlus, 31 Dec; docs/LESSONS.md)
+          <View key={i} collapsable={false} style={[s.cell, !done && s.cellOpen]}>
             <Rolling text={v} style={{ ...s.cellText, color: ink, opacity: done || r.set.planned ? 1 : 0.55 }} />
             <Text style={s.cellUnit}>{u}</Text>
           </View>

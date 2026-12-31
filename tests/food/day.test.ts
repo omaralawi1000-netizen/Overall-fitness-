@@ -57,9 +57,23 @@ describe('the day', () => {
   });
 
   it('amounts read as said', () => {
-    expect(amountLabel({ portion: { amount: 2, unit: 'portion', label: '1 æg ~55 g' } })).toBe('2 × 1 æg ~55 g');
+    expect(amountLabel({ portion: { amount: 2, unit: 'portion', label: '1 æg ~55 g' } })).toBe('2 × æg (about 110 g)');
     expect(amountLabel({ portion: { amount: 1, unit: 'portion', label: '1 skive' } })).toBe('1 skive');
     expect(amountLabel({ portion: { amount: 330, unit: 'ml' } })).toBe('330 ml');
+  });
+
+  it('so many of a portion never reads "8 × 1 slice" (OnePlus, 31 Dec)', () => {
+    const of = (amount: number, label: string, had: Partial<FoodLog> = {}) => amountLabel({ portion: { amount, unit: 'portion', label }, ...had });
+    expect(of(1, '1 slice ~45 g')).toBe('1 slice ~45 g');
+    expect(of(8, '1 slice ~45 g')).toBe('8 × slice (about 360 g)');
+    // what was saved wins over the label
+    expect(of(2, '1 slice ~45 g', { grams: 100 })).toBe('2 × slice (about 100 g)');
+    expect(of(1.5, '1 dl ~40 g')).toBe('1.5 dl (about 60 g)');
+    expect(of(2, '1 glass 200 ml')).toBe('2 × glass (400 ml)');
+    expect(of(2, '1 serving (2 slices (33 g))')).toBe('2 × serving (66 g)');
+    expect(of(2, '1 can ~110 g drained')).toBe('2 × can (about 220 g)');
+    expect(of(2, '6 nuggets ~110 g')).toBe('2 × 6 nuggets ~110 g');
+    expect(of(2, '1/2 grapefruit ~120 g')).toBe('2 × 1/2 grapefruit ~120 g');
   });
 
   it('a food kept under its Danish name is shown in the app’s language; one named by hand keeps its name', () => {
@@ -67,7 +81,7 @@ describe('the day', () => {
     expect(rows({ name: 'Skyr, 0.2 % fedt' }).name).toBe('Skyr, 0.2 % fat');
     expect(rows({ name: 'My skyr' }).name).toBe('My skyr');
     const egg = { foodRef: 'dtu:1663', portion: { amount: 2, unit: 'portion' as const, label: '1 æg ~55 g' } };
-    expect([amountLabel(egg), amountLabel(egg, 'da')]).toEqual(['2 × 1 egg ~55 g', '2 × 1 æg ~55 g']);
+    expect([amountLabel(egg), amountLabel(egg, 'da')]).toEqual(['2 × egg (about 110 g)', '2 × æg (ca. 110 g)']);
   });
 
   it('never says "at least 0": a number some food lacks is unknown until the rest adds up to something', () => {

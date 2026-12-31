@@ -195,7 +195,8 @@ const REST_MAX_SEC = 30 * 60;
  * gone from the workout then, and what he does with his rests is worth more to the Coach than what was planned.
  */
 export function restTaken(records: AnyRecord[], s: Session, now: number, started: boolean): Op[] {
-  const rest = s.rest;
+  const last = !s.rest && !started ? openRest(records, s.id) : undefined;
+  const rest = s.rest ?? (last && { startedAt: last.done!.at, totalSec: last.restAfter!.planSec, afterSetId: last.id });
   if (!rest || !records.some((r) => r.kind === 'set' && r.id === rest.afterSetId && !r.deleted && !!r.done)) return [];
   let paused = 0, since: number | undefined;
   for (const e of s.events) {
@@ -204,8 +205,21 @@ export function restTaken(records: AnyRecord[], s: Session, now: number, started
   }
   if (since !== undefined) paused += Math.max(0, now - Math.max(since, rest.startedAt));
   const sec = Math.round((now - rest.startedAt - paused) / 1000);
-  if (sec < 0 || sec > REST_MAX_SEC) return [];
+  if (sec < 0) return [];
+  if (sec > REST_MAX_SEC) return last ? [{ op: 'update', id: last.id, set: { restAfter: null } }] : [];
   return [{ op: 'update', id: rest.afterSetId!, set: { restAfter: { sec, planSec: rest.totalSec, ...(started ? { started: true } : {}) } } }];
+}
+const lastDone = (records: AnyRecord[], sessionId: string) => records.reduce<WorkSet | undefined>((a, r) => (r.kind === 'set' && !r.deleted && r.sessionId === sessionId && r.done && !(a && a.done!.at >= r.done.at) ? r : a), undefined);
+/** The set whose rest was ended by a Done that is gone again (ticked by mistake, or its set taken out): he rests on, so the next Done
+ *  counts it from the start (OnePlus, 31 Dec: 19 s stood there, he had rested 47). */
+function openRest(records: AnyRecord[], sessionId: string): WorkSet | undefined {
+  const last = lastDone(records, sessionId);
+  return last?.restAfter && !last.restAfter.started ? last : undefined;
+}
+/** For the end of a workout: a rest lies between two sets, so what follows the last one is none. */
+export function noLastRest(records: AnyRecord[], sessionId: string): Op[] {
+  const last = lastDone(records, sessionId);
+  return last?.restAfter ? [{ op: 'update', id: last.id, set: { restAfter: null } }] : [];
 }
 export function skipRest(s: Session): Op[] { return s.rest ? [{ op: 'update', id: s.id, set: { rest: null } }] : []; }
 

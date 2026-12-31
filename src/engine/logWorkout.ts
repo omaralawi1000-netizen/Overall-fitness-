@@ -15,7 +15,7 @@ import type { WeightUnit } from './units';
 import { newId } from './util';
 import { baseId } from './week';
 import { fits, type When } from './when';
-import { endAfter, finishAtLastSet, finishSession, forgotten, lastSetAt, pausedUntil, sessionDay, setsOf, trainedSec } from './workout';
+import { endAfter, finishAtLastSet, finishSession, noLastRest, forgotten, lastSetAt, pausedUntil, sessionDay, setsOf, trainedSec } from './workout';
 
 /** The numbers of a set, each one optional; in a fix, null takes one back to unknown. */
 export interface SetInput {
@@ -151,7 +151,7 @@ export function finishWorkout(c: LogCtx, id: string, { end, minutes }: { end?: '
     const ops = r.ok ? r.action.ops : [];
     const first = ops.find((op) => op.op === 'update' && op.id === id);
     const set = { endedAt: c.now, events: [...s.events, { type: 'finish', at: c.now }], ...(first?.op === 'update' ? first.set : {}), state: 'finished', pausedAt: null, rest: null };
-    return change(id, 'session.finish', `${words(c)('Finished', 'Afsluttede')} ${s.name}`, [{ op: 'update', id, set, ifRev: s.rev }, ...ops.filter((op) => op !== first)]);
+    return change(id, 'session.finish', `${words(c)('Finished', 'Afsluttede')} ${s.name}`, [{ op: 'update', id, set, ifRev: s.rev }, ...ops.filter((op) => op !== first), ...noLastRest(c.records, id)]);
   }
   const left = forgotten(c.records, s, c.now);
   const at = end ?? (left ? 'lastSet' : 'now');
@@ -159,7 +159,7 @@ export function finishWorkout(c: LogCtx, id: string, { end, minutes }: { end?: '
   const ops = at === 'lastSet' ? finishAtLastSet(c.records, s) : finishSession(s, c.now);
   // a second tap finds it finished and changes nothing; a pause saved since is never written over (Codex)
   for (const op of ops) if (op.op === 'update') { op.ifMatches = { state: s.state }; op.ifRev = s.rev; }
-  return change(id, 'session.finish', `${words(c)('Finished', 'Afsluttede')} ${s.name}`, ops);
+  return change(id, 'session.finish', `${words(c)('Finished', 'Afsluttede')} ${s.name}`, [...ops, ...noLastRest(c.records, id)]);
 }
 
 // ── fixing one that is over ──────────────────────────────
