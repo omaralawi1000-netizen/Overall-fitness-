@@ -25,7 +25,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, pickLabel = 'Add 
   const [qty, setQty] = useState<Quantity>(initial);
   const [meal, setMeal] = useState(firstMeal);
   const dial = useMemo(() => dialFor(qty), [qty.unit, qty.unit === 'portion' ? qty.portionId : '']); // eslint-disable-line react-hooks/exhaustive-deps
-  const p = preview(food, qty);
+  const p = preview(food, qty), name = foodName(food, APP_LANG);
   const portion = qty.unit === 'portion' ? food.portions.find((x) => x.id === qty.portionId) : undefined;
   const unitLabel = portion ? shortPortion(portionUnit(portionName(portion, APP_LANG))) : qty.unit;
   const typical = food.source === 'approx' || food.estimated || (portion && !portion.verified);
@@ -46,9 +46,10 @@ export function Amount({ food, initial, meal: firstMeal, mode, pickLabel = 'Add 
         <Text style={[styles.badge, { color: ink.soft }]}>{sourceBadge(food, typical)}</Text>
         {onEdit ? <Press label="Edit your food" onPress={() => onEdit(qty, meal)}><Text style={[styles.badge, styles.edit, { color: ink.ink }]}>Edit</Text></Press> : null}
       </View>
-      <Text style={[styles.name, { color: ink.ink }]}>{foodName(food, APP_LANG)}</Text>
+      {/* a long name goes smaller, never cut: it pushed the calories out of sight (OnePlus, 31 Dec) */}
+      <Text style={[styles.name, name.length > 34 && styles.longName, { color: ink.ink }]}>{name}</Text>
       {/* its other name: the Danish one is what the pack in the shop says */}
-      {food.nameEn && food.nameEn !== food.name ? <Text style={[styles.en, { color: ink.soft }]}>{foodName(food, APP_LANG === 'en' ? 'da' : 'en')}</Text> : null}
+      {food.nameEn && food.nameEn !== food.name ? <Text numberOfLines={name.length > 34 ? 1 : undefined} style={[styles.en, { color: ink.soft }]}>{foodName(food, APP_LANG === 'en' ? 'da' : 'en')}</Text> : null}
 
       <View style={styles.chips}>
         <Chip label={food.basis === 'ml' ? 'ml' : 'grams'} on={qty.unit !== 'portion'} onPress={toBasis} ink={ink} />
@@ -96,7 +97,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, pickLabel = 'Add 
         </View>
       )}
       <Button ink={ink} disabled={!p}
-        label={mode === 'edit' ? 'Save' : mode === 'pick' ? pickLabel : `Log${p?.nutrients.kcal !== undefined ? ` · ${Math.round(p.nutrients.kcal)} kcal` : ''}`}
+        label={mode === 'pick' ? pickLabel : `${mode === 'edit' ? 'Save' : 'Log'}${p?.nutrients.kcal !== undefined ? ` · ${Math.round(p.nutrients.kcal)} kcal` : ''}`}
         onPress={() => onDone(qty, meal)} />
       {mode === 'edit' && onRemove ? (
         <Button ink={{ ...ink, button: 'transparent', buttonInk: look.danger }} label="Remove" onPress={onRemove} style={{ marginTop: 4 }} />
@@ -115,6 +116,7 @@ const styles = StyleSheet.create({
   edit: { paddingVertical: 6, paddingLeft: 16 },
   badge: { fontFamily: F.medium, fontSize: 13, letterSpacing: 0.3, marginTop: 4 },
   name: { fontFamily: F.semibold, fontSize: 24, marginTop: 4 },
+  longName: { fontSize: 18, lineHeight: 23 },
   en: { fontFamily: F.regular, fontSize: 15, marginTop: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 16 },
   grams: { fontFamily: F.regular, fontSize: 14, textAlign: 'center', marginTop: 2 },

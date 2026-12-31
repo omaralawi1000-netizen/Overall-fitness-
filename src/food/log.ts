@@ -10,6 +10,7 @@ import type { ActionInput } from '../engine/engine';
 import type { FoodLog, Nutrients, NutrientKey, Portion, Source } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { understand, type Meal } from '../engine/parse';
+import { sfold, tokens } from '../engine/parse/words';
 import { parseFood, rowQuantity, type FoodRow, type Quantity } from '../engine/parse/food';
 import { dayKeyAt, wallClock } from '../engine/time';
 import { newId } from '../engine/util';
@@ -267,11 +268,19 @@ export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' 
  */
 export function lentSlice(p: FoodPick): FoodPick {
   if (p.problem !== 'needsGrams' || !p.food || p.food.basis !== 'g' || p.row.countWord !== 'slice') return p;
-  const head = (f: Food) => f.name.toLowerCase().split(/[ ,]/)[0];
-  for (const f of p.alternatives) {
-    const q = f.basis === 'g' && head(f) === head(p.food) ? rowQuantity(p.row, f).qty : null, grams = q && measure(f, q)?.grams;
-    if (grams) return { row: p.row, food: p.food, qty: { amount: Math.round(grams), unit: 'g' }, estimated: true, alternatives: p.alternatives };
+  const words = (n?: string) => tokens(sfold((n ?? '').split(',')[0])), his = [p.food.name, p.food.nameEn].map(words);
+  /** how much of his bread's name the library's is: "Rugbrød" stands in for "Schulstad rugbrød" and, by its English name, for
+   * "Rye bread" (OnePlus, 31 Dec), but "Bread" not for "Banana bread" */
+  const same = (f: Food) => Math.max(...[f.name, f.nameEn].map((n, en) => {
+    const w = words(n), at = w.length ? his.map((h) => h.findIndex((_, i) => w.every((x, j) => x === h[i + j]))) : [];
+    return at.some((i) => i === 0 || (i > 0 && (!en || w.length > 1))) ? w.length : 0;
+  }));
+  let best = 0, grams = 0;
+  for (const f of [...p.alternatives, ...searchFoods(p.food.name, { limit: 8 }).map((h) => h.food)]) {
+    const near = f.basis === 'g' ? same(f) : 0, q = near > best ? rowQuantity(p.row, f).qty : null, g = q && measure(f, q)?.grams;
+    if (g) [best, grams] = [near, g];
   }
+  if (grams) return { row: p.row, food: p.food, qty: { amount: Math.round(grams), unit: 'g' }, estimated: true, alternatives: p.alternatives };
   return p;
 }
 
