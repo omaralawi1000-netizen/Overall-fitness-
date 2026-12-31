@@ -7,7 +7,7 @@ def made = layout.buildDirectory.dir('made')
 def gather = tasks.register('gather', Sync) {
   if (places == null) doFirst { throw new GradleException('say where the pictures are: -Pplaces=<the sketch\'s www folder>') }
   if (places != null) from(places) { into 'www' }
-  from("${rootProject.projectDir}/day.json"); into made
+  from(providers.gradleProperty('day').getOrElse("${rootProject.projectDir}/day.json")) { rename { 'day.json' } }; into made   // -Pday=: another made-up day
 }
 
 android {

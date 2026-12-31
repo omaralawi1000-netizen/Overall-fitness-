@@ -52,6 +52,8 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   private fun share(pen: Pen, o: Float, draw: () -> Unit) { if (whole < 0f) return draw(); val a = pen.all; pen.all = whole * o; draw(); pen.all = a }
   /** What stands round its number. */
   protected fun said(pen: Pen, draw: () -> Unit) = share(pen, words, draw)
+  /** What stands right over its number, at the foot of the graph: gone before the digits pass there. */
+  protected fun over(pen: Pen, draw: () -> Unit) { if (whole > 0f) share(pen, pen.all / whole * sm(0.55f, 0.95f, pen.all / whole), draw) else draw() }
   /** The number itself. */
   protected fun counted(pen: Pen, draw: () -> Unit) = share(pen, figure, draw)
 

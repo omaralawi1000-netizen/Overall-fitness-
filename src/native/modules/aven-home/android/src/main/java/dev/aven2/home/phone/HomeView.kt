@@ -80,7 +80,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     override fun failed(e: Throwable) { post { onFail(e) } }
   })
   /** For measuring. */
-  internal var watcher: LandThread.Told? = null; internal var landed = 0L; private val made = System.nanoTime(); internal var watched: Watched? = if (Log.isLoggable(TAG, Log.DEBUG)) Watched { Log.i(TAG, it.toString()) } else null
+  internal var watcher: LandThread.Told? = null; internal var landed = 0L; private val made = System.nanoTime(); internal var watched: Watched? = if (Log.isLoggable(TAG, Log.DEBUG)) Watched { Log.i(TAG, it.toString()) } else null; set(w) { field = w; w?.painted = { land.painted } }
   val lit get() = landed > 0
   /** The place is lit for the first time. */
   var onLand: () -> Unit = {}
@@ -113,7 +113,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private val words = Layer(); private val faces = Layer(true); private val front = Over(true); private val top = Layer(); private val page = Over(false); private val last = Layer(cuts = false); private val small = Layer(cuts = false); private val hole = Path(); private var holed = false; private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false; private var waits = false
 
   init {
-    clipChildren = false; setWillNotDraw(true); screen.breath = { land.breath }; land.rim = parts.look.glass("blurRim"); screen.stage.clear = false; screen.stage.lit = false
+    clipChildren = false; setWillNotDraw(true); screen.breath = { land.breath }; watched?.painted = { land.painted }; land.rim = parts.look.glass("blurRim"); screen.stage.clear = false; screen.stage.lit = false
     surface.holder.setFormat(PixelFormat.RGBX_8888); if (Build.VERSION.SDK_INT >= 34) surface.setSurfaceLifecycle(SurfaceView.SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT)   // (what was drawn last stays while he is in another app)
     surface.holder.addCallback(object : SurfaceHolder.Callback2 {
       override fun surfaceCreated(h: SurfaceHolder) {}

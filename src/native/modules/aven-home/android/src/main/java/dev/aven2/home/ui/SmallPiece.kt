@@ -50,7 +50,7 @@ class SmallPiece(private val screen: HomeScreen) : Piece() {
     shows(day, w, h, g.p.v, g.go.v, g.cross.v, g.shake.v, g.chose.v, g.pick.toFloat(), g.reels[0].pos, g.reels[1].pos, if (solid) 1f else 0f, if (g.fine) 1f else 0f, if (flies) 1f else 0f, (g.sum?.second ?: "").hashCode().toFloat())
   }
   override fun draw(pen: Pen) {
-    val t = g.told ?: return; val all = pen.all; val q = clamp(g.p.v); pen.day = day; pen.board.push(); if (solid) pen.box(0f, 0f, w, h, g.corner, Tone.GROUND); pen.board.clip(0f, 0f, max(1f, w), max(1f, h), max(0.1f, g.corner)); val mid = wide / 2
+    val t = g.told ?: return; val all = pen.all; val q = clamp(g.p.v); pen.day = day; pen.board.push(); if (solid) pen.box(0f, 0f, w, h, g.corner, Tone.GROUND); if (g.plus > 0f) plus(pen, q); pen.board.clip(0f, 0f, max(1f, w), max(1f, h), max(0.1f, g.corner)); val mid = wide / 2
     // out of a button or a day it comes as a whole, small first; out of the pill it is its own size from the start
     val scale = if (g.row) 1f else max(0.05f, w / wide); if (scale != 1f) pen.board.scale(scale); val foot = h / scale
     val r = if (g.row) was else null; val stays = if (g.kept) 0f else 1f; val same = stays == 1f && r?.main?.text == t.title   // the same word at both ends stays that word
@@ -74,6 +74,11 @@ class SmallPiece(private val screen: HomeScreen) : Piece() {
       pen.into(x + b * (1 - z) / 2, y + 25 * (1 - z), z) { val fine = if (g.fine) 1f else 0.4f; if (r.quiet) pen.box(0f, 0f, b, 50f, 25f, Tone.BUTTON_SOFT, (1 - turn) * o); pen.box(0f, 0f, b, 50f, 25f, Tone.BUTTON, (if (r.quiet) turn else 1f) * fine * o); val one = r.go.text == n.text && !r.quiet && stays == 1f; if (!one) pen.put(r.go, (b - r.go.w) / 2, 0f, if (r.quiet) Tone.INK else Tone.BUTTON_INK, (1 - sm(0f, 0.5f, turn)) * stays); pen.put(n, (b - n.w) / 2, 0f, Tone.BUTTON_INK, if (one) 1f else sm(0.5f, 1f, turn)) } }
     else { val o = if (g.row) sm(0.20f, 0.60f, q) else g.said; pen.into(SIDE + room * (1 - z) / 2, foot - 62 + 25 * (1 - z), z) { pen.box(0f, 0f, room, 50f, 25f, Tone.BUTTON, (if (g.fine) 1f else 0.4f) * o); pen.put(n, (room - n.w) / 2, 0f, Tone.BUTTON_INK, o) } }
     pen.all = all; pen.board.pop()
+  }
+  /** On its way out of a plus and back into it, it is that plus: its glass is never an empty circle, and over the last of the way it gives way to the one that stands there. After Save on a day that was free there is none to go back to. */
+  private fun plus(pen: Pen, q: Float) {
+    val own = g.plus == PagePlus.ICON; if (if (own) screen.writes == null else g.kept) return; val all = pen.all; val s = g.plus * mix(1f, 1.5f, clamp(q / 0.3f)); pen.all = all * (1 - sm(0.06f, 0.32f, q))
+    if (own) pen.raised(0f, 0f, w, h, g.corner) else pen.box(0f, 0f, w, h, g.corner, Tone.SOFT); pen.all = all * (1 - sm(0.03f, 0.26f, q)); pen.icon(kit.icon("plus"), (w - s) / 2, (h - s) / 2, s, if (own) Tone.INK else Tone.INK2, 1f, if (own) 2f else 2.1f); pen.all = all
   }
   /** One line of what helps him answer: its name at the left, what it is at the right. */
   private fun line(pen: Pen, l: Pair<String, String>, k: Int, o: Float) { val y = g.lay.lines + k * LINE; val a = kit.words(l.first, "small"); val b = kit.cut(l.second, "smallBold", wide - 36 - a.w - 12); pen.put(a, 18f, y, Tone.INK2, o); pen.put(b, wide - 18 - b.w, y, Tone.INK, o) }
@@ -115,5 +120,6 @@ class PagePlus(private val screen: HomeScreen) : Piece() {
   private var day = 1f; val box = FloatArray(4)
   fun step() { val s = screen.widgets; val f = screen.stage.frame; val a = if (screen.writes != null) screen.close.o * sm(0.6f, 1f, s.whole.v) else 0f; o = a; size = mix(0.8f, 1f, a); x = f.w - 118 + 24 * (1 - size); y = f.top + 36 + 24 * (1 - size); day = sm(0.3f, 0.7f, screen.stage.day.v); box[0] = f.w - 118; box[1] = f.top + 36; box[2] = 48f; box[3] = 48f; shows(day) }
   fun hit(px: Float, py: Float) = o > 0.6f && px > box[0] - 6 && px < box[0] + 52 && py > box[1] - 8 && py < box[1] + 58
-  override fun draw(pen: Pen) { pen.day = day; pen.raised(0f, 0f, 48f, 48f, 24f); pen.icon(pen.kit.icon("plus"), 14f, 14f, 20f, Tone.INK, 1f, 2f) }
+  override fun draw(pen: Pen) { pen.day = day; pen.raised(0f, 0f, 48f, 48f, 24f); pen.icon(pen.kit.icon("plus"), 14f, 14f, ICON, Tone.INK, 1f, 2f) }
+  companion object { const val ICON = 20f }
 }

@@ -35,12 +35,14 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
   var faint = false; private set
   /** It is the pill itself that grows: its glass, its words and its button become the pop-up's own. */
   var row = false; private set
+  /** It grows out of a plus: how large that is drawn; 0: out of something else. */
+  var plus = 0f; private set
   /** What it grows out of, where it will stand, and its glass now. */
   val from = FloatArray(4); val goal = FloatArray(4); val box = FloatArray(4)
   val on get() = p.t > 0f; val up get() = told != null
   val corner get() = mix(if (row) look.size("pillCorner") else min(24f, from[3] / 2), look.size("corner"), clamp(p.v))
   /** How much there is of its glass, and of what stands on it. */
-  val seen get() = if (faint) sm(0.03f, 0.36f, p.v) else 1f; val said get() = if (row) sm(0.30f, 0.85f, p.v) else if (faint) sm(0.35f, 0.90f, p.v) else sm(0.12f, 0.70f, p.v)
+  val seen get() = if (faint) sm(0.03f, 0.36f, p.v) else if (plus > 0f) sm(0f, 0.006f, p.v) else 1f; val said get() = if (row) sm(0.30f, 0.85f, p.v) else if (faint) sm(0.35f, 0.90f, p.v) else sm(0.12f, 0.70f, p.v)
   /** How much of the pill's own words is on the pill, while it is the pop-up: none, until it is back with something new to say. */
   val back get() = if (!up || !row) 1f else if (saved) 1 - sm(0f, 0.17f, p.v) else 0f
   /** What he set is on its way: the old words don't come back. */
@@ -62,8 +64,8 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
 
   // ---------- opening and closing ----------
   /** o: what it grows out of. */
-  fun open(t: SmallTold, l: SmallLay, o: FloatArray, faint: Boolean, row: Boolean = false) {
-    if (up) shut(); told = t; lay = l; this.faint = faint; this.row = row; o.copyInto(from); pick = t.pick; before = pick; chose.at(1f); t.wheels.forEachIndexed { i, w -> reels[i].set(0, w.rows.size - 1, w.at, w.turns); ticks[i] = reels[i].near }
+  fun open(t: SmallTold, l: SmallLay, o: FloatArray, faint: Boolean, row: Boolean = false, plus: Float = 0f) {
+    if (up) shut(); told = t; lay = l; this.faint = faint; this.row = row; this.plus = plus; o.copyInto(from); pick = t.pick; before = pick; chose.at(1f); t.wheels.forEachIndexed { i, w -> reels[i].set(0, w.rows.size - 1, w.at, w.turns); ticks[i] = reels[i].near }
     p.damp = 1f; p.to(1f, look.spring("small")[0]); place(); stage.feel(5)
   }
   /**

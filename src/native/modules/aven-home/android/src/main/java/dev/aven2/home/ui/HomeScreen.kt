@@ -146,7 +146,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   /** data: see docs/native-app.md, "What Home is told". */
   fun set(frame: Frame, data: String) {
     if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; kit.screen = frame.w; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); w.optJSONObject("weight")?.let(::newest); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
-    night = o.getJSONArray("moments").getJSONObject(0).optString("page") == "sleep"; val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon, t.hour)); words.set(t, turned); run = t.run; if (widgets.live != (run != null)) { widgets.live = run != null; if (!turned) widgets.relist() }; coach = t.tabs[4]; done = o.optJSONObject("finished")?.let { q -> doneAt = q.getDouble("at"); q.getString("id").takeIf { it != o.optString("flown") } }; stage.knows = o.optBoolean("knows", true); stage.hints = t.moments[t.now].tip.isNotEmpty()
+    night = o.getJSONArray("moments").getJSONObject(0).optString("page") == "sleep"; val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon, t.hour, t.moments.map { it.key })); words.set(t, turned); run = t.run; if (widgets.live != (run != null)) { widgets.live = run != null; if (!turned) widgets.relist() }; coach = t.tabs[4]; done = o.optJSONObject("finished")?.let { q -> doneAt = q.getDouble("at"); q.getString("id").takeIf { it != o.optString("flown") } }; stage.knows = o.optBoolean("knows", true); stage.hints = t.moments[t.now].tip.isNotEmpty()
     val had = faces.keys.toList(); val new = LinkedHashMap<String, Face>(); val same = HashSet<String>()
     for (k in order) { val s = w.getJSONObject(k).toString(); if (!turned && k in faces && saidOf[k] == s) { new[k] = faces.getValue(k).face; same.add(k) } else face(k, w.getJSONObject(k))?.let { new[k] = it; saidOf[k] = s } }   // what says the same as before stays as it is
     faces.keys.retainAll(new.keys); for ((k, f) in new) { if (k in same) continue; f.stand(frame.top); f.far = fars[k]; faces.getOrPut(k) { FacePiece(k, f, this) }.tell(f, !turned) }; val other = faces.keys.toList() != had; day = o; number.again(o)
@@ -158,7 +158,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   // ---------- what he sets or writes down himself, in the small pop-up ----------
   private var smalls: JSONObject? = null
   /** out: what it grows out of, on the screen; faint: that is no glass yet, but a number on the land. */
-  private fun small(key: String, out: FloatArray, faint: Boolean = false, of: Far.Open? = null, row: HomeWords.Row? = null): Boolean { val q = smalls?.optJSONObject(key) ?: return false; val t = small.read(if (of == null) q else JSONObject(q.toString()).put("what", of.what).put("sub", of.sub).put("lines", of.lines)); widgets.small.open(t, small.lay(t, row), out, faint, row != null); return true }
+  private fun small(key: String, out: FloatArray, faint: Boolean = false, of: Far.Open? = null, row: HomeWords.Row? = null, plus: Float = 0f): Boolean { val q = smalls?.optJSONObject(key) ?: return false; val t = small.read(if (of == null) q else JSONObject(q.toString()).put("what", of.what).put("sub", of.sub).put("lines", of.lines)); widgets.small.open(t, small.lay(t, row), out, faint, row != null, plus); return true }
   /** Out of the pill: all of it grows. */
   private fun fromPill(key: String): Boolean { val f = stage.frame; return small(key, floatArrayOf(14f, stage.listTop, f.w - 28, f.foot - stage.listTop), row = words.row) }
   /** What can be written down on the page that is open: a night nobody measured, something he did without the app, what he weighs. */
@@ -177,10 +177,10 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   private val across get() = if (number.on) stage.frame.w else widgets.over[2] / widgets.scale
   /** False: there was nothing to point at. */
   private fun point(x: Float, tap: Boolean): Boolean {
-    val f = fars[about] ?: return false; if (tap) f.free(x, across, span.at)?.let { n -> val q = if (number.on) number.body else faces.getValue(about!!); val z = if (number.on) 1f else widgets.scale; val s = 32 * z; stage.feel(6); return small("night", floatArrayOf(q.x + f.middle(n.day) * z - s / 2, ly - s / 2, s, s), of = n) }
+    val f = fars[about] ?: return false; if (tap) f.free(x, across, span.at)?.let { n -> val q = if (number.on) number.body else faces.getValue(about!!); val z = if (number.on) 1f else widgets.scale; val s = Far.PLUS * z; stage.feel(6); return small("night", floatArrayOf(q.x + f.middle(n.day) * z - s / 2, q.y + f.plusAt * z - s / 2, s, s), of = n, plus = s / 2) }
     val id = f.near(x, across, span.at) ?: return false; if (id == pick.now) { if (tap) { stage.feel(4); pick.clear() } } else { stage.feel(4); pick.at(id) }; return true
   }
-  private fun write() { when (val k = writes) { null -> {}; "weight" -> if (toScale()) widgets.close(); else -> small(k, writing.box) } }
+  private fun write() { when (val k = writes) { null -> {}; "weight" -> if (toScale()) widgets.close(); else -> small(k, writing.box, plus = PagePlus.ICON) } }
 
   // ---------- what was done, said in one line ----------
   private var run: Told.Run? = null
