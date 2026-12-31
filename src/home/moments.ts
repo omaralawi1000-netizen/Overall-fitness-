@@ -497,7 +497,10 @@ function weighed(d: Day, left?: number): Pick<Moment, 'n' | 'u' | 'l' | 'past'> 
 }
 /** The nights before: with last night first in the evening, without it in the morning (it is the big number then). */
 function nightsBefore(d: Day, evening: boolean): Past | undefined {
-  const list = d.nights.filter((n) => (evening ? n.day <= d.night : n.day < d.key) && diffDays(d.key, n.day) <= 14).slice(0, 3);
+  const nights = d.nights.filter((n) => (evening ? n.day <= d.night : n.day < d.key) && diffDays(d.key, n.day) <= 14), ln = d.sleep.lastNight;
+  // the watch cut last night short: it still stands first, with what there is of it
+  if (evening && ln.state === 'partial') return { ...toSee(d, 'the nights before', 'nætterne før'), list: [{ n: span(ln.recordedMin), when: d.L('Last night', 'I nat') }, ...nights.slice(0, 2).map((n) => ({ n: span(n.minutes), when: cap(dayName(d, n.day)) }))], say: [d.L(`Your watch got ${lengthOf(d, ln.recordedMin)} of last night. There may be more.`, `Dit ur fik ${lengthOf(d, ln.recordedMin)} af natten. Der kan være mere.`)] };
+  const list = nights.slice(0, 3);
   if (!list.length) return undefined;
   const avg = mean(list.map((n) => n.minutes)), close = list.length === 3 && list.every((n) => Math.abs(n.minutes - avg) <= 40), last = list[0], normal = d.sleep.normal;
   const week = d.nights.filter((n) => diffDays(d.key, n.day) < 7), longest = week.length >= 4 && last.day === d.night && week.every((n) => n === last || n.minutes < last.minutes);

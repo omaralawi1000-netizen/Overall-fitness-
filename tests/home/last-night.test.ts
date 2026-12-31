@@ -33,6 +33,12 @@ describe('a night the watch cut short', () => {
     expect(smallOf(x.d, x.home).night).toMatchObject({ what: 'night:2026-12-18', sub: 'Last night' });
     expect(smallOf(x.d, x.home).alarm?.lines?.map(([a]) => a) ?? []).not.toContain('Last night');
   });
+  it.each([[4, 27], [22, 0]])('at %i:%i stands first among the nights in the water', (h, m) => {
+    const { list, say } = read([...weeks, short, piece], h, m).home.moments[4].past!;
+    expect(list).toEqual([{ n: '2:30', when: 'Last night' }, { n: '3:10', when: 'Yesterday' }, { n: '7:12', when: 'Wednesday' }]);
+    expect(say).toEqual(['Your watch got 2 h 30 of last night. There may be more.']);
+  });
+  it('and a whole one says so there', () => expect(read([...weeks, short, night(18, [23, 0], [7, 0])], 22, 0).home.moments[4].past).toMatchObject({ list: [{ n: '8:00', when: 'Last night' }, { n: '3:10' }, { n: '7:12' }], say: ['Last night you got 8 h, your longest in a week.'] }));
   it('in Danish', () => expect(read([...weeks, short, piece], 4, 27, 4, 'da').sleep).toMatchObject({ value: '2 t 30', unit: 'i nat', usual: 'Måske mere', than: 'end uret fik' }));
   it('is said to the Coach as maybe longer, for Home and in the talk', () => {
     const { d, rs, now } = read([...weeks, short, piece], 4, 27), f = factsOf(d);
