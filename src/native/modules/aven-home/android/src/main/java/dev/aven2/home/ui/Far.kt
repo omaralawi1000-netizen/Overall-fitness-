@@ -35,8 +35,8 @@ class Far(private val kit: Kit, o: JSONObject, private val pick: Pick) {
   private class Said(val words: String, val name: String, val sub: String)
   private val said = HashMap<Int, Said>().also { m -> o.optJSONArray("said")?.let { a -> for (i in 0 until a.length()) a.getJSONArray(i).let { m[it.getInt(0)] = Said(it.getString(1), it.getString(2), it.optString(3)) } } }; private val one: String = o.optString("one")
   /** A night nobody measured that he can still put in. */
-  class Open(val day: Int, val what: String, val sub: String)
-  private val open = o.optJSONArray("open").map { i -> getJSONArray(i).let { Open(it.getInt(0), it.getString(1), it.getString(2)) } }
+  class Open(val day: Int, val what: String, val sub: String, val lines: JSONArray?)
+  private val open = o.optJSONArray("open").map { i -> getJSONArray(i).let { Open(it.getInt(0), it.getString(1), it.getString(2), it.optJSONArray(3)) } }
   private val months = o.optJSONArray("months").map { i -> getJSONArray(i).let { Month(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), it.getDouble(2).toFloat(), kit.words(it.getString(3), bold(i, length())), it.optString(4).takeIf(String::isNotEmpty)?.let { w -> Said(w, it.getString(5), "") }) } }
 
   /** The stretch he is coming from, and how far he is on the way to the next. */

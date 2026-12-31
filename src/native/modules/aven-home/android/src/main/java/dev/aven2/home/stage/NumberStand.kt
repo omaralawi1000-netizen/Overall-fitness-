@@ -49,6 +49,8 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   private var moments: List<Moment> = emptyList(); private val texts = arrayOfNulls<NumText>(6); private val lay = intArrayOf(0, 1, 2, 3, 4); private var spare = 5; private var changing = -1
   private val labels = FloatArray(6) { 90f }; private var labelWas = 90f; private var hidUp = false
   private val gap = FloatArray(2)   // the open place between the forest's trunks, on this screen
+  /** How much there is of it when it has gone up so far with the list: it stays until it comes under the phone's clock. through: or it is gone before its top is cut. */
+  fun under(up: Float, through: Boolean): Float = if (through) sm(-6f, 26f, frame.head + HANG - up - frame.top) else 1 - sm(16f, 84f, up)
   /** 0: big, where it stands; 1: small, under the sentence. */
   var small = 0f; private set
   /** The line its foot is on now, and where that line is in this place. */

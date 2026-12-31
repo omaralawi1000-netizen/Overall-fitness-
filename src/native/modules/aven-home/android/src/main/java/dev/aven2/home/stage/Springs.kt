@@ -7,6 +7,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -44,19 +45,29 @@ class Springs(private val look: Look, private val calm: Boolean = false) {
 class Roll {
   var now = 0f; var most = 0f; var vel = 0f; private var going = false; private var back = false; private var top = false
   val still get() = !going
-  fun at(x: Float) { now = x; vel = 0f; going = false; back = false; top = false }
+  /** Where it likes to come to rest: there nothing is cut by the buttons at the top. And the one it is on its way to. */
+  private var stops = floatArrayOf(); private var aim = Float.NaN
+  /** more: how much longer than its place it is. It may go on a little further, when that brings it to such a place. */
+  fun fit(more: Float, stops: FloatArray) { this.stops = stops; most = if (more <= 0f) 0f else stops.firstOrNull { it >= more && it - more < ROOM } ?: more }
+  fun at(x: Float) { now = x; vel = 0f; aim = Float.NaN; going = false; back = false; top = false }
   /** Under the finger, x: where it would be without an end. */
-  fun hold(x: Float, tall: Float) { going = false; top = false; vel = 0f; now = if (x > most) most + (1 - 1 / ((x - most) * 0.55f / tall + 1)) * tall else max(0f, x) }
-  fun go(v: Float) { vel = v; going = true; back = false }
+  fun hold(x: Float, tall: Float) { going = false; top = false; aim = Float.NaN; vel = 0f; now = if (x > most) most + (1 - 1 / ((x - most) * 0.55f / tall + 1)) * tall else max(0f, x) }
+  fun go(v: Float) {
+    vel = v; going = true; back = false; aim = Float.NaN; if (now < 0f || now > most) return; val to = now + v / SLOWS; if (to <= 0f || to >= most) return
+    // between two of them it goes on to the one it was thrown at; past the last it stops where it stops. Let go without a push it stays, unless it is nearly there
+    var a = 0f; var b = Float.NaN; for (s in stops) if (s <= to) a = s else { b = s; break }; if (b.isNaN()) { if (to - a > NEAR) return; b = a }
+    val s = min(most, if (abs(v) < 120) { if (to - a < b - to) a else b } else if (v > 0) { if (a > now + 1 && to - a < b - to) a else b } else { if (b < now - 1 && b - to < to - a) b else a }); if (abs(v) < 120 && abs(s - now) > NEAR) return
+    aim = s; val w = (s - now) * SLOWS; if (w * v > 0 && w / v in 0.55f..1.8f) vel = w else { back = true }
+  }
   /** Back to its top by itself. */
-  fun up() { going = true; back = true; vel = 0f; top = true }
+  fun up() { aim = Float.NaN; going = true; back = true; vel = 0f; top = true }
   fun step(dt: Float) {
     if (!going || dt <= 0f) return
-    if (!back && now in 0f..most) { val f = exp(-SLOWS * dt); now += vel * (1 - f) / SLOWS; vel *= f; if (abs(vel) < 6f) { going = false; vel = 0f; return }; if (now in 0f..most) return }
-    back = true; val end = if (top) 0f else if (now > most) most else if (now < 0f) 0f else if (vel > 0) most else 0f; val w = (2 * PI).toFloat() / 0.42f; val n = max(1, ceil(dt / 0.004f).toInt()); val h = dt / n
+    if (!back && now in 0f..most) { val f = exp(-SLOWS * dt); now += vel * (1 - f) / SLOWS; vel *= f; if (abs(vel) < if (aim.isNaN()) 6f else 0.7f) { if (aim.isNaN()) { going = false; vel = 0f } else at(aim); return }; if (now in 0f..most) return }
+    back = true; val end = if (top) 0f else if (!aim.isNaN() && now in 0f..most) aim else if (now > most) most else if (now < 0f) 0f else if (vel > 0) most else 0f; val w = (2 * PI).toFloat() / 0.42f; val n = max(1, ceil(dt / 0.004f).toInt()); val h = dt / n
     repeat(n) { vel += (-w * w * (now - end) - 2 * w * vel) * h; now += vel * h }; if (abs(now - end) < 0.2f && abs(vel) < 6f) at(end)
   }
-  private companion object { const val SLOWS = 2.3f }   // as far as Android's own lists go with the same push
+  private companion object { const val SLOWS = 2.3f; const val NEAR = 36f; const val ROOM = 160f }   // as far as Android's own lists go with the same push
 }
 
 /** A wheel he turns, in lines: it goes on by itself and always comes to rest on one of them. turns: after the last line comes the first, so it never ends. */

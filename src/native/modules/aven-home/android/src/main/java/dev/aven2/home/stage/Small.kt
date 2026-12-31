@@ -13,9 +13,9 @@ import kotlin.math.min
 /** One of its wheels. least: the minutes its first line stands for; step: from one line to the next; at: the line it stands on; turns: after the last line comes the first. */
 class WheelTold(val name: String, val least: Int, val step: Int, val rows: List<String>, val at: Int, val turns: Boolean)
 /** What a small pop-up sets or writes down (src/home/small.ts): what goes back in front of what he chose; its words; what there is to pick from, with the line the wheel stands on for each; and what it comes to, the strong part and the rest (empty: that can't be). */
-class SmallTold(val what: String, val title: String, val sub: String, val ok: String, val chips: List<Chip>, val pick: Int, val wheels: List<WheelTold>, val sums: List<Pair<String, String>>) { class Chip(val id: String, val name: String, val at: Int) }
-/** Where that stands in it, from its own top left: each thing to pick (x, y, width, height), what it comes to, the top of its wheels, how high all of it is. */
-class SmallLay(val chips: List<FloatArray>, val sum: Float, val wheels: Float, val high: Float)
+class SmallTold(val what: String, val title: String, val sub: String, val ok: String, val chips: List<Chip>, val pick: Int, val wheels: List<WheelTold>, val sums: List<Pair<String, String>>, /** what helps him answer: a name and what it is; those of what he has picked stand first */ val lines: List<Pair<String, String>>) { class Chip(val id: String, val name: String, val at: Int, val lines: List<Pair<String, String>>) }
+/** Where that stands in it, from its own top left: each thing to pick (x, y, width, height), what helps him answer, what it comes to, the top of its wheels, how high all of it is and how wide. */
+class SmallLay(val chips: List<FloatArray>, val lines: Float, val sum: Float, val wheels: Float, val high: Float, val wide: Float)
 
 /**
  * A small pop-up for one thing he sets or writes down himself: the alarm, a night nobody measured, something he did without the app.
@@ -28,17 +28,23 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
   /** Save and the cross, pressed; something that can't be shakes its head; how far the colour has gone from the last pick to this one. */
   val go = springs.spring(0f, 0.26f); val cross = springs.spring(0f, 0.20f); val shake = springs.spring(0f, 0.12f); val chose = springs.spring(1f, 0.16f)
   private val drop = springs.spring(0f, 0.40f)
-  var told: SmallTold? = null; private set; var lay = SmallLay(emptyList(), 0f, 0f, 0f); private set
+  var told: SmallTold? = null; private set; var lay = SmallLay(emptyList(), 0f, 0f, 0f, 0f, 0f); private set
   val reels = List(2) { Reel(calm) }; private val ticks = IntArray(2); private var felt = 0.0
   var pick = 0; private set; var before = 0; private set
   /** It grows out of the land and not out of a button: its glass comes with it. */
   var faint = false; private set
+  /** It is the pill itself that grows: its glass, its words and its button become the pop-up's own. */
+  var row = false; private set
   /** What it grows out of, where it will stand, and its glass now. */
   val from = FloatArray(4); val goal = FloatArray(4); val box = FloatArray(4)
   val on get() = p.t > 0f; val up get() = told != null
-  val corner get() = mix(min(24f, from[3] / 2), look.size("corner"), clamp(p.v))
+  val corner get() = mix(if (row) look.size("pillCorner") else min(24f, from[3] / 2), look.size("corner"), clamp(p.v))
   /** How much there is of its glass, and of what stands on it. */
-  val seen get() = if (faint) clamp((p.v - 0.02f) / 0.14f) else 1f; val said get() = sm(0.35f, 0.95f, p.v)
+  val seen get() = if (faint) clamp((p.v - 0.02f) / 0.14f) else 1f; val said get() = if (row) sm(0.30f, 0.85f, p.v) else if (faint) sm(0.35f, 0.90f, p.v) else sm(0.12f, 0.70f, p.v)
+  /** How much of the pill's own words is on the pill, while it is the pop-up: none, until it is back with something new to say. */
+  val back get() = if (!up || !row) 1f else if (saved) 1 - sm(0f, 0.30f, p.v) else 0f
+  /** What he set is on its way: the old words don't come back. */
+  val kept get() = saved
   private val f get() = stage.frame
   private var turned = false; private var saved = false
 
@@ -56,8 +62,8 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
 
   // ---------- opening and closing ----------
   /** o: what it grows out of. */
-  fun open(t: SmallTold, l: SmallLay, o: FloatArray, faint: Boolean) {
-    if (up) shut(); told = t; lay = l; this.faint = faint; o.copyInto(from); pick = t.pick; before = pick; chose.at(1f); t.wheels.forEachIndexed { i, w -> reels[i].set(0, w.rows.size - 1, w.at, w.turns); ticks[i] = reels[i].near }
+  fun open(t: SmallTold, l: SmallLay, o: FloatArray, faint: Boolean, row: Boolean = false) {
+    if (up) shut(); told = t; lay = l; this.faint = faint; this.row = row; o.copyInto(from); pick = t.pick; before = pick; chose.at(1f); t.wheels.forEachIndexed { i, w -> reels[i].set(0, w.rows.size - 1, w.at, w.turns); ticks[i] = reels[i].near }
     p.damp = 1f; p.to(1f, look.spring("small")[0]); place(); stage.feel(5)
   }
   /** The day has been told again: the same lines may come to something else by now. */
@@ -74,9 +80,9 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
     if (!on && p.v <= 0.0005f) return shut(); place()
   }
   private fun place() {
-    // out of something at the right it stays on that side, out of the land it stands in the middle; it never hangs below the bar
-    val wide = look.size("small"); val side = look.size("side"); val right = from[0] + from[2] / 2 > f.w / 2; val q = p.v; val c = clamp(q)
-    goal[0] = f.px(if (faint) (f.w - wide) / 2 else if (from[1] < f.top + 60) f.w - side - wide else if (right) min(f.w - side, max(from[0] + from[2], wide + side)) - wide else max(side, min(from[0], f.w - side - wide))); goal[1] = f.px(max(f.top + 12, min(from[1], f.foot - lay.high))); goal[2] = wide; goal[3] = lay.high
+    // it stands over what it came out of, out of the land in the middle; it never hangs past a side or below the bar
+    val wide = lay.wide; val side = look.size("side"); val q = p.v; val c = clamp(q)
+    goal[0] = f.px(if (faint) (f.w - wide) / 2 else if (from[1] < f.top + 60) f.w - side - wide else max(side, min(from[0] + from[2] / 2 - wide / 2, f.w - side - wide))); goal[1] = f.px(max(f.top + 12, min(from[1], f.foot - lay.high))); goal[2] = wide; goal[3] = lay.high
     for (j in 0..3) box[j] = f.px(mix(from[j], goal[j], if (j < 2) c else max(0f, q)) + if (j == 1) drop.v else 0f)
   }
 

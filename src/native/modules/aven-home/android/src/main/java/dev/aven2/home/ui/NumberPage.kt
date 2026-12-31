@@ -33,6 +33,7 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
   }
   /** It is that widget's own page, with nothing on it that is only about the number: then it has the longer stretches of time too. */
   var whole = false; private set
+  internal val title get() = face?.title ?: ""
   /** Where its graph stands. */
   val spots get() = face?.spots
   fun far(id: String, f: Far?) { if (on && whole && id == name) { face?.far = f; body.fresh() } }
@@ -61,7 +62,7 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
   inner class Body internal constructor() : Piece() {
     private var day = 1f; private var graph = 0f; private var words = 0f; private var figure = 0f; private var push = 0f; private var sink = 0f
     internal fun fresh() = again()
-    internal fun step() { if (!on) { o = 0f; return }; val q = q; day = sm(0.3f, 0.7f, stage.day.v); o = sm(0.14f, 0.60f, q); x = 0f; y = 26 * (1 - q) * (1 - q) - s.rolled; val late = sm(0.74f, 0.97f, q); graph = sm(0.36f, 0.80f, q); words = late; figure = if (same) sm(0.986f, 0.992f, q) else late
+    internal fun step() { if (!on) { o = 0f; return }; val q = q; day = sm(0.3f, 0.7f, stage.day.v); o = sm(0.14f, 0.60f, q); x = 0f; y = 26 * (1 - q) * (1 - q) - s.rolled; val late = if (s.comes) sm(0.68f, 0.93f, q) else sm(0.74f, 0.97f, q); graph = sm(0.36f, 0.80f, q); words = late; figure = if (same) sm(0.986f, 0.992f, q) else late
       val way = if (same) 1 - wayOf(q) else 0f; push = if (way > 0f) way * (land.last().right - ends.last().right) else 0f; sink = if (way > 0f) way * (land[0].y - ends[0].y) else 0f; val at = if (whole) screen.span.v else 0f; face?.at = at; face?.picked = if (whole) screen.pick.v else 0f; shows(day, graph, words, figure, push, sink, at, if (whole) screen.pick.shown else 0f, turn?.step() ?: 1f) }
     override fun draw(pen: Pen) { val t = turn ?: return; pen.day = day; t.draw(pen, stage.frame.w, tall + (page?.h ?: 0f)) { it.face.lead(pen, stage.frame.w, graph, words, figure, push, sink); pen.into(0f, it.face.spots.h) { it.page?.draw(pen) } } }
   }
@@ -69,7 +70,7 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
   val digits = Flight()
   inner class Flight internal constructor() : Piece() {
     private val shape = kit.shape(); private val ground = kit.shape(); private var sunk = 1f; private var way = 0f; private var day = 1f; private var up = 0f
-    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)) * (1 - sm(0f, 0.4f, screen.span.v)) * (1 - sm(0f, 0.4f, screen.pick.v)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; sunk = if (stage.place.stand.front) 1f else sm(0f, 0.34f, way); shows(way, day, up, land[0].x, land[0].y) }
+    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)) * (1 - sm(0f, 0.4f, screen.span.v)) * (1 - sm(0f, 0.4f, screen.pick.v)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; sunk = if (stage.place.stand.front) 1f else sm(0f, 0.42f, way); shows(way, day, up, land[0].x, land[0].y) }
     override fun draw(pen: Pen) { if (land.size != ends.size) return; lib.between(shape, land, if (up == 0f) ends else ends.map { Digits.Ink(it.ch, it.x, it.w, it.y - up, it.h) }, way); pen.day = day; val white = 1 - sm(0.06f, 0.20f, way)
       val r = screen.ridges[stage.place.index]; if (sunk >= 1f || r == null) return pen.white(shape, white); lay(r, sunk * stage.frame.cap * 0.9f); val f = stage.frame; pen.board.without(ground, 0f, land.minOf { it.y - it.h } - 20, f.w, f.cap * 2.2f) { pen.white(shape, white) }
     }

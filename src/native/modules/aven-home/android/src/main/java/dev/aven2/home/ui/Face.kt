@@ -31,15 +31,15 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   var tile = ""
   /** top: what the phone keeps for its clock. */
   fun stand(top: Float) { spots = Spots(top, graph, v.w, say) }
-  /** How much of each of the four sizes it is just now (between two of them everything is on its way from the one to the other); how wide it stands at rest; how large everything on this phone is; how far the evening is; the phone's width; is he changing them. */
-  protected var part = floatArrayOf(0f, 1f, 0f, 0f); private set; protected var edit = 0f; protected var rest = 0f; protected var k = 1f; protected var evening = 0f; protected var screen = 412f
+  /** How much of each of the four sizes it is just now (between two of them everything is on its way from the one to the other); how wide it stands at rest; how large everything on this phone is; is there nothing else on the screen that says how long he slept (1); the phone's width; is he changing them. */
+  protected var part = floatArrayOf(0f, 1f, 0f, 0f); private set; protected var edit = 0f; protected var rest = 0f; protected var k = 1f; protected var alone = 1f; protected var screen = 412f
   protected var low = 0f   // a small one on a short phone: everything moves up a little
 
   /** w: how wide its glass is just now; h: how high the widget is, also while the glass is already growing into the page: the page's own words go down with it. */
-  fun draw(pen: Pen, part: FloatArray, w: Float, h: Float, p: Float, k: Float, screen: Float, rest: Float, evening: Float, edit: Float) {
-    sized(part, h, k, screen, rest, evening, edit); paint(pen, w, h, p)
+  fun draw(pen: Pen, part: FloatArray, w: Float, h: Float, p: Float, k: Float, screen: Float, rest: Float, alone: Float, edit: Float) {
+    sized(part, h, k, screen, rest, alone, edit); paint(pen, w, h, p)
   }
-  protected fun sized(part: FloatArray, h: Float, k: Float, screen: Float, rest: Float, evening: Float, edit: Float) { this.part = part; this.edit = edit; this.k = k; this.screen = screen; this.rest = rest; this.evening = evening; low = 4 * clamp((79 - h) / 12, 0f, 1.4f) * part[0] }
+  protected fun sized(part: FloatArray, h: Float, k: Float, screen: Float, rest: Float, alone: Float, edit: Float) { this.part = part; this.edit = edit; this.k = k; this.screen = screen; this.rest = rest; this.alone = alone; low = 4 * clamp((79 - h) / 12, 0f, 1.4f) * part[0] }
   protected abstract fun paint(pen: Pen, w: Float, h: Float, p: Float)
   /** As the page behind the big number, where the digits come flying: how much there is of its graph and name, of the words round its number, and of the number itself; push: how far the unit still is to the right of its place, with the digits; sink: how far the words under them still are below theirs. */
   fun lead(pen: Pen, w: Float, graph: Float, words: Float, figure: Float, push: Float, sink: Float) {
@@ -98,9 +98,9 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
     if (more != null) { val all = kit.words("${u.text} ${more.text}", "unit").w; val fits = if (18 + v.w * s + gap + all * 0.7f <= (screen - 40) / 2 - 16) 1f else 0f; pen.put(more, x + (all - more.w) * us, uy, Tone.INK2, comes(on(fits, fits, 1f, 1f), p), us) }   // the rest of its words: not on a half-wide one where they would come too near its edge
   }
   /** How it compares: under the number in the square, on the right of it where there is room. On the page the two stand under the number. */
-  protected fun beside(pen: Pen, v: Words, u: Words, w: Float, h: Float, p: Float, two: Boolean = twice, unit: Float = on(0f, 0f, 1f, 1f)) {
+  protected fun beside(pen: Pen, v: Words, u: Words, w: Float, h: Float, p: Float, two: Boolean = twice, unit: Float = on(0f, 0f, 1f, 1f), brief: Words? = null) {
     val q = fast(p); val y = valueY(h, two); val s = by(14 / 22f, 16 / 22f, 14 / 22f, 14 / 22f); val su = 14 / 17f; val x0 = w - 18 - unit * (u.w * su + 4) - v.w * s; val x = by(18f + aside, 18f + aside, x0, x0); val y0 = by(y, secondY(h), y + 5.5f, y + 5.5f); val sub = spots.sub[1] + sink
-    pen.put(v, mix(x, spots.sub[0], q), mix(y0, sub + 1, q), Tone.INK, comes(on(0f, 1f, 1f, 1f), p), mix(s, 17 / 22f, q))
+    pen.put(v, mix(x, spots.sub[0], q), mix(y0, sub + 1, q), Tone.INK, comes(on(0f, if (brief == null) 1f else 0f, 1f, 1f), p), mix(s, 17 / 22f, q)); if (brief != null) pen.put(brief, 18f + aside, secondY(h), Tone.INK2, goes(on(0f, 1f, 0f, 0f), p, 0.25f))
     pen.put(u, mix(x + v.w * s + 4, spots.sub[0] + v.w * 17 / 22 + 5, q), mix(y0 + 0.5f, sub, q), Tone.INK2, comes(unit, p), mix(su, 1f, q))
   }
   /** The Coach's line: it goes at the pace of the line above it, so the two never cross. */

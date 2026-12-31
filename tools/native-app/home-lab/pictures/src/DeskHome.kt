@@ -12,6 +12,7 @@ import dev.aven2.home.ui.HomeScreen
 import dev.aven2.home.ui.Look
 import dev.aven2.home.ui.Pen
 import dev.aven2.home.ui.Piece
+import dev.aven2.home.ui.Under
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
@@ -19,6 +20,7 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.RRect
@@ -33,6 +35,8 @@ import kotlin.math.max
 /** Home whole, on a computer: the app's own stage, glass, words and widgets, laid over a picture of the land. */
 class DeskHome(look: LandLook, type: DeskType, assets: File, private var data: String) {
   private val kit = DeskKit(Look(File(assets, "look/look.json").readText()), File(assets, "look/shapes.json").readText(), File(assets, "fonts/geist.ttf")); val home = HomeScreen(kit, look, type, File(assets, "look/digits.json").readText()); private val pen = Pen(kit)
+  val rim = kit.look.glass("blurRim")
+  init { if (System.getProperty("old") != null) home.stage.through = false }   // as on a phone before Android 13
   private val glass: Map<String, RuntimeEffect>
   init { val (common, parts) = File(assets, "glass/glass.agsl").readText().split("//# ").let { it[0] to it.drop(1) }; glass = parts.associate { it.substringBefore(':') to RuntimeEffect.makeForShader(common + it.substringAfter('\n')) } }
   private var t = 0.0; private var wall = 0.0; private var fx = 0f; private var fy = 0f; var kept = ""; init { home.onKeep = { kept = it }; val far = org.json.JSONObject(data).optJSONObject("far"); home.onOpen = { id -> home.far(id, far?.optJSONObject(id)) } }
@@ -64,12 +68,18 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private var data: S
     fun one(q: Heap, i: Int) = lay("one") { p.one(q, i, it, sheet) }
     fun stands(q: Heap) { if (q.n > 0) { lay("shade") { p.shadeOf(q, it, sheet) }; for (i in q.n - 1 downTo 0) one(q, i) } }
     fun put(q: Piece) { if (q.o <= 0.004f) return; c.save(); c.scale(d, d); pen.board = DeskBoard(c); pen.density = d; pen.all = q.o; pen.board.move(q.x, q.y); if (!q.from.isNaN()) c.clipRect(Rect.makeLTRB(q.from, -2000f, max(q.from, q.to), 2000f)); if (q.size != 1f) pen.board.scale(q.size); q.draw(pen); c.restore() }
+    // what lies there so far, soft: whole, behind something that opens; or only where a button floats over it (HomeScreen.Under)
+    fun soft(of: Float, o: Float) { if (o <= 0f) return; c.drawImage(Image.makeFromBitmap(bm), 0f, 0f, Paint().apply { alpha = (o * 255).toInt(); imageFilter = ImageFilter.makeBlur(of * d, of * d, FilterTileMode.CLAMP) }) }
+    fun under(u: Under) {
+      if (u.n == 0) return; val now = Image.makeFromBitmap(bm); val p = Paint().apply { val s = kit.look.glass("under") * d; imageFilter = ImageFilter.makeBlur(s, s, FilterTileMode.CLAMP) }
+      for (i in 0 until u.n) { val b = u.box; val k = i * 6; c.save(); c.scale(d, d); DeskBoard(c).shade(b[k], b[k + 1], b[k + 2], b[k + 3], b[k + 4], kit.look.glass("shadowDown"), kit.look.glass("shadowWide"), (kit.look.glass("shadow") * b[k + 5] * 255).toInt() shl 24); c.restore(); c.save(); c.clipRRect(RRect.makeXYWH(b[k] * d, b[k + 1] * d, b[k + 2] * d, b[k + 3] * d, b[k + 4] * d), true); p.alpha = (b[k + 5] * 255).toInt(); c.drawImage(now, 0f, 0f, p); c.restore() }
+    }
     fun cut(r: Float, draw: () -> Unit) { val b = home.widgets.over; c.save(); c.clipRRect(RRect.makeXYWH(b[0] * d, b[1] * d, b[2] * d, b[3] * d, r * d), true); draw(); c.restore() }
     lay("shade") { p.shade(it, sheet) }; if (p.liquid) lay("many") { p.many(it, sheet) }; for (i in p.list.n - 1 downTo (if (p.liquid) p.listN else 0)) one(p.list, i)
     for (q in home.words.below) put(q); hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { for (f in home.faces.values) if (f.cell == null || (f.cell !== open && f.cell !== lead && f !== weighs)) put(f); for (f in home.dots) put(f); put(home.addRow) }
-    stands(p.hand); if (lead != null) { val face = { hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { home.faces[lead.id]?.let { put(it) } } }; if (lead === home.widgets.cells.flying) cut(30f) { put(home.tray); face() } else face() }; lay("bar") { p.bar(it, sheet) }; for (q in home.onBar) put(q); stands(p.over)
-    if (top == Widgets.PAGE) { cut(home.widgets.corner) { hem.melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { for (q in home.onPage) put(q) } }; for (q in home.overPage) put(q) } else if (top == Widgets.TRAY) cut(30f) { put(home.tray) } else if (top == Widgets.WEIGH) { weighs?.let { put(it) }; put(home.weigh) }; put(home.plus)
-    stands(p.note); put(home.note); if (p.small.n > 0) { val a = p.smallDark; if (a > 0f) c.drawRect(all, Paint().apply { color = (a * 255).toInt() shl 24 }); stands(p.small) }; put(home.small); put(home.small.digits)
+    stands(p.hand); if (lead != null) { val face = { hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { home.faces[lead.id]?.let { put(it) } } }; if (lead === home.widgets.cells.flying) cut(30f) { put(home.tray); face() } else face() }; under(home.underHome); lay("bar") { p.bar(it, sheet) }; for (q in home.onBar) put(q); soft(p.veilWide(p.veil), p.veilOf(p.veil)); stands(p.over)
+    if (top == Widgets.PAGE) { cut(home.widgets.corner) { hem.melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { for (q in home.onPage) put(q) } }; under(home.underPage); for (q in home.overPage) put(q) } else if (top == Widgets.TRAY) cut(30f) { put(home.tray) } else if (top == Widgets.WEIGH) { weighs?.let { put(it) }; put(home.weigh) }; put(home.plus)
+    stands(p.note); put(home.note); if (p.small.n > 0) { soft(p.veilWide(p.veilSmall), p.veilOf(p.veilSmall)); val a = p.smallDark; if (a > 0f) c.drawRect(all, Paint().apply { color = (a * 255).toInt() shl 24 }); stands(p.small) }; put(home.small); put(home.small.digits)
     to.writeBytes(Image.makeFromBitmap(bm).encodeToData(EncodedImageFormat.PNG)!!.bytes)
   }
 }

@@ -9,6 +9,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.RenderEffect
+import android.graphics.RenderNode
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
@@ -38,6 +41,7 @@ import dev.aven2.home.ui.HomeScreen
 import dev.aven2.home.ui.Look
 import dev.aven2.home.ui.Pen
 import dev.aven2.home.ui.Piece
+import dev.aven2.home.ui.Under
 import java.io.File
 import java.io.InputStream
 import java.util.Calendar
@@ -68,7 +72,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private val density = resources.displayMetrics.density; private val calm = Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled(); internal val screen = HomeScreen(parts.kit, parts.places, parts.type, parts.digits, calm); private val board = PhoneBoard(); private val pen = Pen(parts.kit).also { it.board = board; it.density = density }
   @Volatile private var behind: Behind? = null
   internal val land = LandThread(parts.places, parts.pictures, parts.type, parts.kept, parts.worker, !glassInLand, object : LandThread.Told {
-    override fun behind(b: Behind) { if (behind == null) post { clear() }; behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation(); if (screen.panes.small.n > 0 || screen.panes.note.n > 0) g.small.postInvalidateOnAnimation() } }
+    override fun behind(b: Behind) { if (behind == null) post { clear() }; behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.strip.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) { g.over.postInvalidateOnAnimation(); g.veil.postInvalidateOnAnimation() }; if (screen.panes.small.n > 0 || screen.panes.note.n > 0) { g.small.postInvalidateOnAnimation(); g.veilSmall.postInvalidateOnAnimation() } } }
     override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); if (Log.isLoggable(TAG, Log.DEBUG)) Log.i(TAG, "first light ${(landed - made) / 1_000_000} ms after Home was made, ${SystemClock.uptimeMillis() - Process.getStartUptimeMillis()} ms after the app"); post { screen.stage.lit = true; opening?.leave(); opening = null; if (glassInLand) clear(); wake(); onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
     override fun ridge(place: Int, r: FloatArray) { post { screen.ridges[place] = r } }
@@ -118,7 +122,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
       override fun surfaceRedrawNeeded(h: SurfaceHolder) {}
       override fun surfaceRedrawNeededAsync(h: SurfaceHolder, drawn: Runnable) = land.fill(drawn)
     })
-    for (v in listOfNotNull(surface, glass?.under, words, faces, glass?.front, front, glass?.bar, top, glass?.over, page, last, glass?.small, small)) addView(v)
+    screen.stage.through = !glassInLand; for (v in listOfNotNull(surface, glass?.under, words, faces, glass?.front, front, glass?.strip, glass?.bar, top, glass?.veil, glass?.over, page, last, glass?.veilSmall, glass?.small, small)) addView(v)
     for (q in screen.words.below) words.addView(PieceView(q)); for (q in screen.onBar) top.addView(PieceView(q)); last.addView(PieceView(screen.plus)); small.addView(PieceView(screen.note)); small.addView(PieceView(screen.small)); small.addView(PieceView(screen.small.digits)); screen.stage.feel = { if (it > 0) performHapticFeedback(if (it > 5) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.CLOCK_TICK) }
   }
 
@@ -243,7 +247,8 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
       if (q.from.compareTo(from) != 0 || q.to.compareTo(to) != 0) { from = q.from; to = q.to; clipBounds = if (from.isNaN()) null else seen.apply { set((from * density).roundToInt(), -4000, max(from, to).times(density).roundToInt(), 4000) } }   // one of a stack, on its way out at the side
     }
     override fun hasOverlappingRendering() = false
-    override fun onDraw(c: Canvas) { board.c = c; c.save(); c.scale(density, density); pen.all = 1f; q.draw(pen); c.restore() }
+    override fun onDraw(c: Canvas) = paint(c, 1f)
+    fun paint(c: Canvas, o: Float) { board.c = c; c.save(); c.scale(density, density); pen.all = o; q.draw(pen); c.restore() }
   }
   /** What lies over the other widgets, cut to the shape of its glass: the one in his hand (hand), or the page with its rows, the pop-up, the panel. */
   private inner class Over(private val hand: Boolean) : ViewGroup(context) {
@@ -261,9 +266,10 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
       if (!now.contentEquals(had)) { now.copyInto(had); round.rewind(); round.addRoundRect(b[0] * density, b[1] * density, (b[0] + b[2]) * density, (b[1] + b[3]) * density, now[4] * density, now[4] * density, Path.Direction.CW); invalidate() }
     }
     override fun dispatchDraw(c: Canvas) {
-      if (childCount == 0) return; val t = drawingTime; fun put(from: Int, to: Int) { for (i in from until to) getChildAt(i).let { if (it.visibility == VISIBLE) drawChild(c, it, t) } }; 
+      if (childCount == 0) return; val t = drawingTime; fun put(from: Int, to: Int, on: Canvas = c) { for (i in from until to) getChildAt(i).let { if (it.visibility == VISIBLE) drawChild(on, it, t) } }
       fun low(from: Int) { hem.c = c; hem.melt(width.toFloat(), 0f, -1f, screen.edge * density, (screen.edge + HomeScreen.FADE) * density) { put(from, inside) } }; if (hand && !flies) return low(0)
-      val full = key == Widgets.PAGE && screen.widgets.page.v > 0.9999f && screen.widgets.whole.v > 0.9999f; val n = c.save(); if (!full) c.clipPath(round); if (hand) { put(0, 1); low(1) } else if (key != Widgets.PAGE) put(0, inside) else { hem.c = c; hem.melt(width.toFloat(), now[5] * density, (now[5] + 18) * density, now[6] * density, (now[6] + HomeScreen.FADE) * density) { put(0, inside) } }; c.restoreToCount(n); put(inside, childCount)
+      val full = key == Widgets.PAGE && screen.widgets.page.v > 0.9999f && screen.widgets.whole.v > 0.9999f; val n = c.save(); if (!full) c.clipPath(round); if (hand) { put(0, 1); low(1) } else if (key != Widgets.PAGE) put(0, inside) else { hem.c = c; hem.melt(width.toFloat(), now[5] * density, (now[5] + 18) * density, now[6] * density, (now[6] + HomeScreen.FADE) * density) { put(0, inside) } }; c.restoreToCount(n)
+      if (!hand && glass != null && key == Widgets.PAGE) glass.underPage(c, full) { into -> put(0, inside, into) }; put(inside, childCount)
     }
   }
 
@@ -286,8 +292,35 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     }
     private fun glass(c: Canvas, b: Behind, q: Heap, i: Int) { if (q.form[i * 4 + 1] > 0.004f) pane(q, i) { l, t, r, e -> one.draw(c, b, l, t, r, e) { k -> p.one(q, i, k, b.sheet) } } }
     private inline fun pane(q: Heap, i: Int, draw: (Float, Float, Float, Float) -> Unit) { val b = q.box; val k = i * 4; draw(floor(b[k] - b[k + 2]) - 2, floor(b[k + 1] - b[k + 3]) - 2, ceil(b[k] + b[k + 2]) + 2, ceil(b[k + 1] + b[k + 3]) + 2) }
-    private var hadFront = false; private var hadOver = false; private var hadSmall = false
-    fun show() { under.invalidate(); bar.invalidate(); if (p.hand.n > 0 || hadFront) front.invalidate(); hadFront = p.hand.n > 0; if (p.over.n > 0 || hadOver) over.invalidate(); hadOver = p.over.n > 0; (p.small.n > 0 || p.note.n > 0).let { if (it || hadSmall) small.invalidate(); hadSmall = it } }
+    private var hadFront = false; private var hadOver = false; private var hadSmall = false; private var hadVeil = false; private var hadVeilSmall = false
+    // ---------- what is soft: the page so far, once more in a quarter of its size ----------
+    private val figure = PieceView(screen.figure).also { it.visibility = INVISIBLE }; private val from = Rect(); private val to = RectF(); private val seen = Paint(Paint.FILTER_BITMAP_FLAG); private val at = PhoneBoard(); private val round = Path()
+    private fun soft(n: String) = Soft(n).also { it.density = density }
+    private val strips = soft("home foot"); private val pages = soft("page"); private val pageTops = soft("page top"); private val behindPage = soft("behind"); private val behindSmall = soft("behind small")
+    private val look = parts.look; private val rows get() = 40 * density
+    /** The land with its number, and everything on it below the view `end`. */
+    private fun soFar(c: Canvas, b: Behind, end: View?) {
+      val k = b.sheet; from.set(k.rimX, 0, k.rimX + k.rimW, k.rimH); to.set(0f, 0f, width.toFloat(), height.toFloat()); c.drawBitmap(b.picture, from, to, seen); figure.show(); if (figure.visibility == VISIBLE) { c.save(); c.translate(figure.translationX, figure.translationY); c.scale(figure.scaleX, figure.scaleY); figure.paint(c, figure.alpha); c.restore() }
+      for (i in 1 until childCount) { val v = getChildAt(i); if (v === end) break; if (v.visibility == VISIBLE && v !is Opening) drawChild(c, v, drawingTime) }
+    }
+    val strip: View = Sheet({ c, b -> val u = screen.underHome; val y = (screen.stage.frame.bar * density - rows).toInt(); if (u.n > 0) { strips.take(0, y, width, height, look.glass("under")) { soFar(it, b, me()) }; floats(c, u, strips) } })
+    private fun me(): View = strip
+    val veil: View = Sheet { c, b -> val q = p.veil; if (q > 0f) { behindPage.take(0, 0, width, height, p.veilWide(q)) { soFar(it, b, veil()) }; behindPage.draw(c, p.veilOf(q)) } }
+    private fun veil(): View = veil
+    val veilSmall: View = Sheet { c, b -> val q = p.veilSmall; if (q > 0f) { behindSmall.take(0, 0, width, height, p.veilWide(q)) { soFar(it, b, veilSmall()) }; behindSmall.draw(c, p.veilOf(q)) } }
+    private fun veilSmall(): View = veilSmall
+    /** Under the buttons of the page that is open. full: it covers everything else. */
+    fun underPage(c: Canvas, full: Boolean, rows: (Canvas) -> Unit) {
+      val u = screen.underPage; val b = behind ?: return; if (u.n == 0) return; val foot = screen.stage.frame.bar * density - this.rows; var high = false; var low = false; for (i in 0 until u.n) if (u.box[i * 6 + 1] * density > foot) low = true else high = true
+      fun all(on: Canvas) { if (full) drawChild(on, over, drawingTime) else soFar(on, b, page); rows(on) }
+      val wide = look.glass("under"); if (low) pages.take(0, foot.toInt(), width, height, wide, ::all); if (high) pageTops.take(0, 0, width, ((screen.stage.frame.top + 84) * density + this.rows).toInt(), wide, ::all)
+      floats(c, u, pages, pageTops, foot)
+    }
+    private fun floats(c: Canvas, u: Under, low: Soft, high: Soft = low, foot: Float = 0f) {
+      at.c = c; for (i in 0 until u.n) { val k = i * 6; val b = u.box; val s = density; val o = b[k + 5]; c.save(); c.scale(s, s); at.shade(b[k], b[k + 1], b[k + 2], b[k + 3], b[k + 4], look.glass("shadowDown"), look.glass("shadowWide"), (look.glass("shadow") * o * 255).toInt() shl 24); c.restore()
+        c.save(); round.rewind(); round.addRoundRect(b[k] * s, b[k + 1] * s, (b[k] + b[k + 2]) * s, (b[k + 1] + b[k + 3]) * s, b[k + 4] * s, b[k + 4] * s, Path.Direction.CW); c.clipPath(round); (if (b[k + 1] * s > foot) low else high).draw(c, o); c.restore() }
+    }
+    fun show() { under.invalidate(); strip.invalidate(); bar.invalidate(); p.veil.let { if (it > 0f || hadVeil) veil.invalidate(); hadVeil = it > 0f }; p.veilSmall.let { if (it > 0f || hadVeilSmall) veilSmall.invalidate(); hadVeilSmall = it > 0f }; if (screen.underPage.n > 0) page.invalidate(); if (p.hand.n > 0 || hadFront) front.invalidate(); hadFront = p.hand.n > 0; if (p.over.n > 0 || hadOver) over.invalidate(); hadOver = p.over.n > 0; (p.small.n > 0 || p.note.n > 0).let { if (it || hadSmall) small.invalidate(); hadSmall = it } }
 
     /** One of its programs. */
     inner class Pane(code: String) {
@@ -296,6 +329,18 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
         if (r <= l || e <= t) return; tell(told); s.setInputShader("behind", BitmapShader(b.picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }); paint.shader = s; c.drawRect(max(0f, l), max(0f, t), r, e, paint)
       }
     }
+  }
+  /** A part of the screen taken once more, small and soft. It has to be taken again for every picture: the phone doesn't notice when only what is in it has moved. */
+  @RequiresApi(33)
+  private class Soft(name: String) {
+    private val node = RenderNode(name); private var x = 0; private var y = 0; private var had = -1f; private val part = Paint(); var density = 1f
+    /** wide: how soft, in points. */
+    fun take(l: Int, t: Int, r: Int, b: Int, wide: Float, draw: (Canvas) -> Unit) {
+      x = l; y = max(0, t); node.setPosition(0, 0, ceil((r - l) / SMALL).toInt(), ceil((b - y) / SMALL).toInt()); val q = (((wide * density / SMALL) - 0.5f) / 0.57735f).coerceAtLeast(0.1f); if (kotlin.math.abs(q - had) > 0.02f) { had = q; node.setRenderEffect(RenderEffect.createBlurEffect(q, q, Shader.TileMode.CLAMP)) }
+      val c = node.beginRecording(); try { c.scale(1 / SMALL, 1 / SMALL); c.translate(-x.toFloat(), -y.toFloat()); draw(c) } finally { node.endRecording() }
+    }
+    fun draw(c: Canvas, o: Float) { if (o <= 0f || !node.hasDisplayList()) return; c.save(); c.translate(x.toFloat(), y.toFloat()); c.scale(SMALL, SMALL); if (o < 0.996f) { part.alpha = (o * 255).roundToInt(); c.saveLayer(0f, 0f, node.width.toFloat(), node.height.toFloat(), part) }; c.drawRenderNode(node); if (o < 0.996f) c.restore(); c.restore() }
+    private companion object { const val SMALL = 4f }
   }
   /** A layer of glass; empty until the land has said for the first time what lies behind it. */
   private inner class Sheet(private val paint: (Canvas, Behind) -> Unit) : View(context) {

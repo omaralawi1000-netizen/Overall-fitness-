@@ -36,6 +36,8 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** How far the list has gone up at each place it rests. */
   var rests = floatArrayOf(0f, 1f); private set
   val last get() = rests.size - 1
+  /** What passes under a button or the bar can be blurred there, so it needn't dissolve before it: everything runs to the screen's edges. */
+  var through = true
   /** While he changes his widgets they don't go back into the pill. */
   var least = 0
   var moment = 0; private set            // the moment the words are about
@@ -122,13 +124,15 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   private val t0 get() = frame.pillY
   /** The line under the small number: a list that comes higher takes the words and the number up with it. */
   private fun line() = frame.head + NumberStand.HANG + frame.cap * NumberStand.SMALL + 14
-  private fun topAt() = min(rests[min(2, last)], t0 - line())
+  private fun topAt() = min(rests[last], t0 - line())
   fun upOf(w: Float): Float { val n = clamp(floor(w), 0f, last - 1f).toInt(); return mix(rests[n], rests[n + 1], w - n) }
   private fun wOf(u: Float): Float { var n = 0; while (n < last - 1 && u > rests[n + 1]) n++; return n + (u - rests[n]) / (rests[n + 1] - rests[n]) }
   /** Past an end it goes on at the speed it came with and gives up softly. */
   private fun past(d: Float, speed: Float, most: Float) = if (d <= 0) 0f else most * (1 - exp(-speed * d / most))
   /** Where the first widget's top edge is on the screen. */
   val listTop: Float get() { val w = list.v; return t0 - upOf(clamp(w, 0f, last.toFloat())) + jog.v - past(w - last, 110f, 22f) + past(-w, 60f, 8f) }
+  /** How much there is of the words over the number and of the round button: gone by the first rest that takes them up. */
+  val heading: Float get() { if (!through) return 1f; val to = topAt() + 1; for (k in 1..last) if (rests[k] > to) return 1 - sm(0.1f, 0.55f, list.v - k + 1); return 1f }
   /** How far the title and the line of words have gone up with the list, past the first rest. */
   val up get() = max(0f, t0 - top.v - listTop)
   private fun carry(): Float {
@@ -265,7 +269,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
 
   /** Everything the land needs for this picture. s: the surface's pixels for each point. */
   fun tell(o: LandInput, s: Float, now: Double) {
-    val seen = 1 - sm(16f, 84f, up); number.tell(o, s, seen, shown, pull.v); before.tell(o, s, elev)
+    val seen = number.under(up, through); number.tell(o, s, seen, shown, pull.v); before.tell(o, s, elev)
     o.place = (flight?.from ?: place).index; o.flyTo = flight?.to?.index ?: -1; o.flyQ = flight?.q ?: 0f; o.flyMore = flight?.more ?: 0f; o.calm = calm; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
     o.moving = moving; o.glassOnly = overOnly; o.stirred = stirred.toLong(); o.awake = mix(24f, 8f, clamp(list.v)); val r = o.rings; r.fill(0f)
     rings.forEachIndexed { i, q -> val g = max(0.0, (now - q.t) / 1000).toFloat(); r[i * 4] = q.x * s; r[i * 4 + 1] = (frame.h - q.y) * s; r[i * 4 + 2] = g; r[i * 4 + 3] = q.a * sm(0f, 0.10f, g) * exp(-0.95f * g) * (1 - sm(3f, 4.2f, g)) }

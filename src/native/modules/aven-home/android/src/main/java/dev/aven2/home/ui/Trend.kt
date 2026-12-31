@@ -36,7 +36,7 @@ class Trend(kit: Kit, o: JSONObject, sign: String, override val tone: Tone, over
   }
   /** So wide is a day on the page; the highest and the lowest its line goes. */
   private val day get() = (screen - 48) / (span + 2)
-  private fun top(h: Float, p: Float) = mix(by(if (adds) h - 39 * snug + 1.5f * low else 14 - low, 52 * k, 50 * k, 76 * k), spots.hero + 30, p)
+  private fun top(h: Float, p: Float) = mix(by(if (adds) h - 39 * snug + 1.5f * low else 14 - low, (if (adds) 66 else 52) * k, (if (adds) 64 else 50) * k, 76 * k), spots.hero + 30, p)
   private fun foot(h: Float, p: Float): Float { val y = valueY(h); return mix(by(if (adds) h - 22 * snug else 33 - low, y - 16, y - 18, y - 54), spots.hero + 160, p) }
   /** On the small one the line stands beside the number, past its unit; without a button there is room for it beside the name. */
   private val small get() = if (adds) max(rest - 72, 18 + v.w * 22 / v.style.size + 4 + u.w * 0.7f + 9) else besideName(72f)

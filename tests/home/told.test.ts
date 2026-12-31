@@ -110,7 +110,7 @@ describe('what the native home is told', () => {
   });
   it('says no number twice on the week, and which day it is once', () => {
     const w = told('two a day', 'en', [...workout(17, 7, 'Push', 'r-push', { 'bench-press': [80, 8] }), ...workout(17, 9, 'Legs', undefined, { 'back-squat': [100, 5] })]).widgets.week as WeekTold, whens = w.days.map((x) => x.when);
-    expect(whens.filter((x) => /Today/.test(x))).toHaveLength(1); expect(w.days.filter((x) => x.day === 'Today')).toHaveLength(1);
+    expect(whens.filter((x) => /Today/.test(x))).toHaveLength(1); expect(w.days.every((x) => x.day), 'a circle always has its day').toBe(true);
     for (const [name, lang] of all) { const t = told(name, lang).widgets.week; if (!('days' in t)) continue; const n = /^\d+/.exec(t.sub)?.[0]; if (n && / 7 /.test(t.sub)) { const m = /(\S+) (?:done this week|klaret i denne uge)/.exec(t.say ?? ''); if (m) expect(NUMBERS[lang].indexOf(m[1]), `${name} ${lang}`).not.toBe(Number(n)); } }
     const sunday = readDay([...full], { now: at(20, 21, 45), tz: TZ, lang: 'en' }), s = toldOf(homeOf(sunday), sunday).widgets.week as WeekTold; expect(`${s.sub} | ${s.say}`).toBe('2 of 4 done this week | Wrestling tomorrow.');
   });

@@ -34,12 +34,12 @@ interface Base { title: string; /** the one thing it says of itself where little
 /** Nothing to read in it yet: one sentence about how it gets there. */
 export interface EmptyTold { title: string; tile: string; none: string }
 /** Seven days, today last (`back`: they end so many days ago, because there is nothing newer); null: nobody knows. `usual` and `than`: how it compares. */
-export interface BarsTold extends Base { value: string; unit: string; unitMore?: string; usual: string; than: string; days: { n: number | null; day: string; words: string }[]; back?: number; /** its number is from an earlier day than the one he looks at: it stands paler */ old?: true }
+export interface BarsTold extends Base { value: string; unit: string; unitMore?: string; usual: string; than: string; /** the same where only one of the two would fit */ brief?: string; days: { n: number | null; day: string; words: string }[]; back?: number; /** its number is from an earlier day than the one he looks at: it stands paler */ old?: true }
 /** Something read now and then: [days ago, value], over `span` days. `least`: the smallest difference that fills the graph. */
 export interface TrendTold extends Base { value: string; unit: string; change: string; since: string; first: string; dates: string[]; span: number; least: number; points: [number, number][]; weigh?: WeighTold }
 /** For the small pop-up where he scrolls to what he weighs now, all in his own unit: how far it goes, the decimal mark, what each of the points was. against: which of them it is held up against while he scrolls, and how that is said (%: by how much; a new line where it may break). */
 export interface WeighTold { least: number; most: number; mark: string; was: number[]; /** what already stands on the day a weigh-in goes on now: from the day's start until five that is a new day, while Home is on yesterday */ done?: number; against: { i: number; down: string; up: string; same: string }[] }
-export interface NightTold extends Base { value: string; pre: string; more: string; than: string; from: string; until: string; to: string; /** REM, light, deep */ kinds: [string, string][]; /** 0 awake, 1 light, 2 REM, 3 deep; minutes */ stages: [number, number][] }
+export interface NightTold extends Base { value: string; pre: string; more: string; than: string; brief?: string; from: string; until: string; to: string; /** REM, light, deep */ kinds: [string, string][]; /** 0 awake, 1 light, 2 REM, 3 deep; minutes */ stages: [number, number][] }
 export interface FoodTold extends Base { value: string; unit: string; unitMore?: string; next: string; about: string; sub: string; much: number; macros: { name: string; n: string; of: string; much: number }[]; meals: { name: string; what: string; kcal: string; eaten: boolean }[] }
 export interface WeekTold extends Base { value: string; short: string; unit: string; sub: string; days: { figure: string; day: string; name: string; when: string; /** where the whole weekday has no room */ brief?: string; about: string; state: 'done' | 'now' | ''; off: number }[] }
 /** One lift, for the page behind a training number: the heaviest set of each of the last times, oldest first; `aim`: the last one is still to come. */
@@ -130,14 +130,16 @@ function sleep(d: Day, h: HomeDay): NightTold | BarsTold | EmptyTold {
   const ln = d.sleep.lastNight, n = ln.state === 'known' ? ln.night : undefined, normal = d.sleep.normal, off = n && normal ? n.minutes - normal.minutes : undefined, near = off !== undefined && Math.abs(off) < NEAR_NIGHT;
   const timed = n && n.start !== undefined && n.end !== undefined && !n.napsInside ? { from: clockAt((d.hourOf(n.start) + 24) % 24), until: clockAt((d.hourOf(n.end) + 24) % 24) } : undefined;
   const more = off === undefined ? '' : near ? L('Your usual', 'Som normalt') : `${lengthOf(d, Math.round(Math.abs(off) / 5) * 5)} ${off > 0 ? L('more', 'mere') : L('less', 'mindre')}`, than = off === undefined ? '' : near ? L('night', 'nat') : L('than usual', 'end normalt');
+  // on the square one there is no room for "than usual", and "1 h 15 less" alone doesn't say less than what
+  const brief = n && normal ? { brief: L(`usually ${lengthOf(d, normal.minutes)}`, `normalt ${lengthOf(d, normal.minutes)}`) } : {};
   const usual = (m?: number) => (m === undefined ? '' : L(`usually ${clockAt(m / 60)}`, `normalt ${clockAt(m / 60)}`)), nights = d.nights.filter((x) => x.day < d.key).slice(0, 6);
   const page = pageOf(timed ? [{ tiles: [{ icon: 'moon', tone: 'sleep', title: L('Fell asleep', 'Faldt i søvn'), value: timed.from, unit: '', sub: usual(normal?.bed) }, { icon: 'bell', tone: 'sleep', title: L('Woke up', 'Vågnede'), value: timed.until, unit: '', sub: usual(normal?.wake) }] }] : [],
     list(L('The nights before', 'Nætterne før'), nights.map((x) => ({ name: cap(dayName(d, x.day)), value: lengthOf(d, x.minutes) })), normal && L(`usually ${lengthOf(d, normal.minutes)} asleep`, `normalt ${lengthOf(d, normal.minutes)} søvn`)));   // without the time awake, so less than from the one usual time to the other
   const stages = n && timed && stagesOf(n), sum = (k: number) => lengthOf(d, stages!.reduce((a, [x, m]) => a + (x === k ? m : 0), 0));
-  if (n && timed && stages) return { title, tile: span(n.minutes), value: lengthOf(d, n.minutes), pre: L('You slept', 'Du sov'), more: more || lengthOf(d, n.minutes), than: than || L('last night', 'i nat'), say: tie(card.say[0]), ...timed, to: L('to', 'til'), kinds: [['REM', sum(2)], [L('Light', 'Let'), sum(1)], [L('Deep', 'Dyb'), sum(3)]], stages, ...page };
+  if (n && timed && stages) return { title, tile: span(n.minutes), value: lengthOf(d, n.minutes), pre: L('You slept', 'Du sov'), more: more || lengthOf(d, n.minutes), than: than || L('last night', 'i nat'), ...brief, say: tie(card.say[0]), ...timed, to: L('to', 'til'), kinds: [['REM', sum(2)], [L('Light', 'Let'), sum(1)], [L('Deep', 'Dyb'), sum(3)]], stages, ...page };
   // a night without stages: the week's nights beside each other. Without last night: the newest one there is, by its own day
   const newest = n ?? d.nights[0], value = lengthOf(d, newest.minutes);
-  return { title, tile: n ? span(n.minutes) : card.v, value, unit: n ? L('last night', 'i nat') : shortly(d, newest.day), usual: n ? more : '', than: n ? than : '', say: tie(card.say[0]), ...weekNights(d), ...(n ? {} : { old: true as const }), ...page };
+  return { title, tile: n ? span(n.minutes) : card.v, value, unit: n ? L('last night', 'i nat') : shortly(d, newest.day), usual: n ? more : '', than: n ? than : '', ...brief, say: tie(card.say[0]), ...weekNights(d), ...(n ? {} : { old: true as const }), ...page };
 }
 
 // ── weight ─────────────────────────────────────────────────

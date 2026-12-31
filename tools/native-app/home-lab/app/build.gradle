@@ -16,6 +16,7 @@ android {
   buildToolsVersion '37.0.0'
   defaultConfig {
     applicationId 'dev.aven2.homelab'
+    applicationIdSuffix providers.gradleProperty('beside').map { ".$it" }.getOrElse('')   // -Pbeside=cause: next to another one on the same phone
     minSdk 24; targetSdk 36; versionCode 1; versionName '1'
   }
   buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }   // a release build runs as the real app does; the key is this computer's own throwaway one
