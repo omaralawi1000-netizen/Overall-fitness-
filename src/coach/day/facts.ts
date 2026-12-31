@@ -53,7 +53,7 @@ export function factsOf(d: Day, events?: DayEvent[]): Facts {
   if (hasNights(d)) {
     if (known) {
       add('slept', span(known.minutes), known.fromTimes ? 'last night, from going to bed to getting up' : 'asleep last night, hours:minutes', { big: { n: span(known.minutes), u: 'min', l: known.fromTimes ? L('in bed,\nabout', 'i sengen,\ncirka') : L('slept', 'søvn') } });
-      const by = usual ? known.minutes - usual.minutes : 0, older = d.nights.filter((n) => n.day < today);
+      const by = usual ? known.minutes - usual.minutes : 0, older = d.nights.filter((n) => n.day < d.night);
       if (usual && Math.abs(by) >= 10) add('slept_diff', lengthOf(d, Math.abs(by)), `that much ${by > 0 ? 'MORE' : 'LESS'} than usual`);
       if (known.start !== undefined && known.end !== undefined && !known.napsInside) { add('asleep_at', clockAt(d.hourOf(known.start) + 24), 'when they fell asleep'); add('up_at', clockAt(d.hourOf(known.end)), 'when they got up'); }
       if (older.length >= 5 && by <= -60) { const x = older.find((n) => n.minutes <= known.minutes); also.push(x ? `The shortest night since ${dated(x.day)}.` : 'The shortest night of the last four weeks.'); }
@@ -63,7 +63,7 @@ export function factsOf(d: Day, events?: DayEvent[]): Facts {
       also.push(`Last night: ${ln.state === 'notYet' ? 'not in from the watch yet' : ln.state === 'partial' ? `the watch got ${lengthOf(d, ln.recordedMin)} of it, maybe not all` : 'the watch has no whole night'}${nap}.`);
     }
     if (usual) add('usual_sleep', span(usual.minutes), 'a usual night, hours:minutes');
-    const before = d.nights.find((n) => n.day === yesterday);
+    const before = d.nights.find((n) => n.day === addDays(d.night, -1));
     if (before) add('slept_before', span(before.minutes), 'the night before that');
   } else also.push('No watch, so nothing about sleep.');
   const steps = stepsNow(d.records, { today, now: d.now, tz: d.tz });

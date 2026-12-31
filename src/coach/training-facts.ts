@@ -2,7 +2,7 @@
  * Training facts for the Coach's fact sheet: the plan for today and the next week, how each lift has moved, sessions per
  * week, and sleep. Code computes every number; the AI only explains them (Answer Bar rule 4).
  */
-import { knownNights, saidNight } from '../health/sleep';
+import { knownNights, nightOn, saidNight } from '../health/sleep';
 import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
 import { oncePractice } from '../engine/log';
 import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
@@ -69,7 +69,7 @@ export interface TrainingFacts {
   sleepDiscrepancies?: { day: string; dailyHours: number; intervalHours: number }[];
   heart?: { restHr?: { day: string; value: number }; hrv?: { day: string; value: number } };
   latestSteps?: { day: string; steps: number };
-  latestSleep?: { day: string; hours: number; source: string; episodes?: { time: string; hours: number }[] };
+  latestSleep?: { day: string; hours: number; source: string; episodes?: { time: string; hours: number }[]; /** the watch may have missed some of it */ cut?: true };
   sleepComparison?: { priorFrom: string; priorTo: string; currentFrom: string; currentTo: string; priorDays: number; priorAvgHours: number; changeHours: number };
   conflictingSleepDays: string[];
   /** finished sessions per 7-day block, oldest first, the last block ending today */
@@ -193,7 +193,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   const episodes = last?.episodes?.map((e) => ({
     time: `${localClock(e.start, e.tz)}–${localClock(e.end, e.tz)}`, hours: oneDecimal(e.minutes / 60),
   }));
-  const latestSleep = lastDay && last ? { day: lastDay, hours: oneDecimal(last.hours), source: last.source, ...(episodes ? { episodes } : {}) } : undefined;
+  const latestSleep = lastDay && last ? { day: lastDay, hours: oneDecimal(last.hours), source: last.source, ...(episodes ? { episodes } : {}), ...(nightOn(records, lastDay, { now: o.now, tz: o.tz })?.state === 'partial' ? { cut: true as const } : {}) } : undefined;
   const sleep = nights.length >= 3 && latestSleep
     ? { nights: nights.length, avgHours: oneDecimal(meanHours(nights)), under6: nights.filter((h) => h < 6).length, under6Of: nights.length, last: { day: latestSleep.day, hours: latestSleep.hours } }
     : undefined;
@@ -443,7 +443,7 @@ export function renderTraining(t: TrainingFacts, question?: string): string[] {
   if (t.latestSleep) {
     const s = t.latestSleep;
     const intervals = s.episodes?.map((e) => `${e.time} (${e.hours} h)`).join(' + ');
-    out.push(`LATEST LOGGED SLEEP DAY: ${s.day} total ${s.hours} h (${s.source}). ${intervals ? 'Separate sleep periods in local time: ' + intervals + '.' : 'Time of day is unknown.'}`);
+    out.push(`LATEST LOGGED SLEEP DAY: ${s.day} total ${s.hours} h (${s.source}). ${intervals ? 'Separate sleep periods in local time: ' + intervals + '.' : 'Time of day is unknown.'}${s.cut ? ' The watch may have missed some of this night: they slept at least this long, maybe longer.' : ''}`);
   }
   if (t.conflictingSleepDays.length) out.push(`Conflicting overlapping sleep records on ${t.conflictingSleepDays.join(', ')}; hours unknown for those dates.`);
   if (t.sleep) out.push(`SLEEP (last 7 days, including naps): ${t.sleep.avgHours} h per logged day on average, under 6 h on ${t.sleep.under6} of ${t.sleep.nights} logged days.`);

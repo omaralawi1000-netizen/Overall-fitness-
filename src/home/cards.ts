@@ -15,7 +15,7 @@ import { goalView, goalWeight } from '../progress/goals';
 import type { Practice, Workout } from '../progress/read';
 import { HEALTH_GOALS } from './numbers';
 import type { Press } from './moments';
-import { LATE, cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, NUMBERS, onDay, planOn, routineLine, sessionsOf, shortDate, span, sportWord, weekCount, weekday, type Day } from './today';
+import { LATE, cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, nightly, num, NUMBERS, onDay, planOn, routineLine, sessionsOf, shortDate, span, sportWord, weekCount, weekday, type Day } from './today';
 import { NEAR_NIGHT } from './say';
 import { usualMinutes, usualPractice } from './usual';
 
@@ -117,8 +117,8 @@ const late = (d: Day) => d.cal !== d.key;
 const line = (days: string[]) => { const span = Math.max(1, diffDays(days.at(-1)!, days[0])); return days.map((x) => (days.length === 1 ? 1 : diffDays(x, days[0]) / span)); };
 const signed = (d: Day, by: number, one: string) => d.L(by > 0 ? `Up ${one}` : `Down ${one}`, by > 0 ? `${one} op` : `${one} ned`);
 
-function sleep(d: Day): Card {
-  const { L } = d, ln = d.sleep.lastNight, normal = d.sleep.normal, byDay = new Map(d.nights.map((n) => [n.day, n.minutes])), days = last7(d);
+function sleep(home: Day): Card {
+  const d = nightly(home), { L } = d, ln = d.sleep.lastNight, normal = d.sleep.normal, byDay = new Map(d.nights.map((n) => [n.day, n.minutes])), days = last7(d);
   const min = days.map((x) => byDay.get(x) ?? null), base = { t: L('Sleep', 'Søvn'), fig: 'bars' as const, d: min, foot: letters(d), top: min.map((m) => (m === null ? '' : span(m))) };
   const bed = normal?.bed === undefined ? undefined : normal.bed < 720 ? normal.bed + 1440 : normal.bed;
   const usual: [string, string][] = normal ? [[L('A usual night', 'En normal nat'), lengthOf(d, normal.minutes)]] : [];
@@ -126,7 +126,7 @@ function sleep(d: Day): Card {
     // what the watch did get is always said: a piece of the night, or only a nap
     const any = d.nights.length > 0, got = ln.state === 'partial' ? ln.recordedMin : ln.state === 'missing' ? ln.napMin : undefined;
     return { ...base, ...(any || got ? {} : { go: { act: 'open', tab: 'health' } }), v: ln.state === 'notYet' && any ? L('Not in yet', 'Ikke inde') : ln.state === 'conflict' ? L('Not sure', 'Usikkert') : got ? lengthOf(d, got) : L('No night', 'Ingen nat'), s: got ? (ln.state === 'partial' ? L('at least, last night', 'mindst, i nat') : L('a nap', 'en lur')) : normal ? L(`Usually ${lengthOf(d, normal.minutes)}`, `Normalt ${lengthOf(d, normal.minutes)}`) : any ? L('last night', 'i nat') : L('from your watch yet', 'fra dit ur endnu'),
-      say: [!any && !got ? L('Sleep with your watch on and your nights show here.', 'Sov med uret på, så står dine nætter her.') : ln.state === 'notYet' ? L('Last night isn’t in from your watch yet.', 'Nattens søvn mangler endnu fra uret.') : ln.state === 'partial' ? L(`Your watch got ${lengthOf(d, ln.recordedMin)} of last night. There may be more.`, `Dit ur fik ${lengthOf(d, ln.recordedMin)} af natten. Der kan være mere.`)
+      say: [!any && !got ? L('Sleep with your watch on and your nights show here.', 'Sov med uret på, så står dine nætter her.') : ln.state === 'notYet' ? (home.key === d.key ? L('Last night isn’t in from your watch yet.', 'Nattens søvn mangler endnu fra uret.') : L('This night isn’t in from your watch yet.', 'Denne nat mangler endnu fra uret.')) : ln.state === 'partial' ? L(`Your watch got ${lengthOf(d, ln.recordedMin)} of last night. There may be more.`, `Dit ur fik ${lengthOf(d, ln.recordedMin)} af natten. Der kan være mere.`)
         : ln.state === 'conflict' ? L(`Two sources don’t agree on last night: ${ln.minutes.map((m) => lengthOf(d, m)).join(' or ')}.`, `To kilder er ikke enige om natten: ${ln.minutes.map((m) => lengthOf(d, m)).join(' eller ')}.`) : got ? L(`You slept ${lengthOf(d, got)} in the day. Your watch has no night.`, `Du sov ${lengthOf(d, got)} om dagen. Dit ur har ingen nat.`) : L('Your watch has no sleep from last night.', 'Dit ur har ingen søvn fra i nat.')],
       rows: [...(bed !== undefined ? [[L('Usually asleep', 'Sover normalt'), clockAt(bed / 60)] as [string, string]] : []), ...(normal?.wake !== undefined ? [[L('Usually awake', 'Vågner normalt'), clockAt(normal.wake / 60)] as [string, string]] : [])] };
   }

@@ -56,7 +56,7 @@ function alarm(d: Day, h: HomeDay): SmallTold | undefined {
 
 /** What the hour he gets up at hangs on: when he usually does, how much he slept, what the day holds. */
 function beforeAlarm(d: Day): Line[] {
-  const L = d.L, n = d.sleep.normal, last = d.nights.find((x) => x.day === d.key), next = addDays(d.key, 1);
+  const L = d.L, n = d.sleep.normal, last = d.nights.find((x) => x.day === d.night), next = addDays(d.key, 1);
   const does = planOn(d, next).items.filter((i) => i.state === 'planned').map((i) => [itemName(d, i), i.time].filter(Boolean).join(' '));
   return [...(n?.wake !== undefined ? [[L('Usually up', 'Normalt oppe'), clockAt(n.wake / 60)] as Line] : []), ...(last ? [[L('Last night', 'I nat'), lengthOf(d, last.minutes)] as Line] : []), ...(does.length ? [[weekday(d, next), does.join(', ')] as Line] : [])];
 }
@@ -74,9 +74,11 @@ function besideNight(d: Day, day: string): Line[] {
 
 /** The nights of the last two weeks that nobody measured, since the first one there is (without any: last night's), the newest first: which it is (`what`), and how it is said. */
 export function missedNights(d: Day): { day: string; what: string; sub: string; lines: Line[] }[] {
+  // before five nobody is asked for a night that may still be going on, unless there is a piece of it
+  const from = d.night > d.key && !['partial', 'conflict'].includes(d.sleep.lastNight.state) ? d.key : d.night;
   const first = d.nights.at(-1)?.day, has = new Set(d.nights.map((x) => x.day));
-  return Array.from({ length: first === undefined ? 1 : 14 }, (_, i) => addDays(d.key, -i)).filter((x) => (first === undefined || x > first) && !has.has(x)).map((day) => {
-    const date = `${weekday(d, day)} ${shortDate(d, day)}`; return { day, what: `night:${day}`, sub: day === d.cal ? d.L('Last night', 'I nat') : d.L(`Night before ${date}`, `Natten til ${date.toLowerCase()}`), lines: besideNight(d, day) };
+  return Array.from({ length: first === undefined ? 1 : 14 }, (_, i) => addDays(from, -i)).filter((x) => (first === undefined || x > first) && !has.has(x)).map((day) => {
+    const date = `${weekday(d, day)} ${shortDate(d, day)}`; return { day, what: `night:${day}`, sub: day === d.night ? d.L('Last night', 'I nat') : d.L(`Night before ${date}`, `Natten til ${date.toLowerCase()}`), lines: besideNight(d, day) };
   });
 }
 

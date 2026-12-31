@@ -37,7 +37,7 @@ export function noteOf(p: Press, d: Day, w: Told['widgets']): Pick<NoteTold, 'ti
     const sub = here ? against(w.weight, d) : d.cal !== d.key ? L(`Counts for ${weekday(d, d.cal)}`, `Tæller for ${low(weekday(d, d.cal))}`) : L('Far from the others, not counted yet', 'Langt fra de andre, tæller ikke endnu');
     return { title: L(`${scales(d, kg)} ${d.unit} logged`, `${scales(d, kg)} ${d.unit} logget`), sub, about: 'weight', done: true };
   }
-  if (p.act === 'night') return { title: L(`${lengthOf(d, p.minutes)} asleep`, `${lengthOf(d, p.minutes)} søvn`), sub: p.day === d.cal ? L('Last night', 'I nat') : L(`Night before ${shortDate(d, p.day)}`, `Natten til ${shortDate(d, p.day)}`), about: 'sleep', done: true };
+  if (p.act === 'night') return { title: L(`${lengthOf(d, p.minutes)} asleep`, `${lengthOf(d, p.minutes)} søvn`), sub: p.day === d.night ? L('Last night', 'I nat') : L(`Night before ${shortDate(d, p.day)}`, `Natten til ${shortDate(d, p.day)}`), about: 'sleep', done: true };
   if (p.act !== 'did') return undefined;
   const id = p.id.slice(2), name = p.id.startsWith('r:') ? routineList(d.records).find((r) => r.id === id)?.name.trim() : sportWord(d, p.id.startsWith('p:') ? id.split(':')[2]! : id);
   return name ? { title: L(`${name} logged`, `${name} logget`), sub: [lengthOf(d, p.minutes), on(p.day)].filter(Boolean).join(', '), about: 'week', done: true } : undefined;

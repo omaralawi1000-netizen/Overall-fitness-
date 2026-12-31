@@ -20,7 +20,7 @@ import { liftName, type Moment, type MomentKey, type Pill, type Press } from './
 import { HEALTH_GOALS } from './numbers';
 import { NEAR_NIGHT, slotName } from './say';
 import { smallOf, type SmallKey, type SmallTold } from './small';
-import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, onDay, scales, sessionsOf, shortDate, span, sportWord, weekday, type Day, type Lang } from './today';
+import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, nightly, num, onDay, scales, sessionsOf, shortDate, span, sportWord, weekday, type Day, type Lang } from './today';
 import { mealName, slotOf, type Slot } from './usual';
 
 export type WidgetKey = 'week' | 'sleep' | 'weight' | 'food' | 'steps' | 'heart';
@@ -120,12 +120,12 @@ function stagesOf(n: Night): [number, number][] | undefined {
   return out.map(([k, m]) => [k, Math.round(m * 10) / 10]);
 }
 /** The week's nights beside each other. */
-export function weekNights(d: Day): Pick<BarsTold, 'days' | 'back'> {
-  const by = new Map(d.nights.map((x) => [x.day, x.minutes])), back = backTo(d, d.nights[0]?.day);
+export function weekNights(home: Day): Pick<BarsTold, 'days' | 'back'> {
+  const d = nightly(home), by = new Map(d.nights.map((x) => [x.day, x.minutes])), back = backTo(d, d.nights[0]?.day);
   return { days: weekOf(d, back).map((x) => ({ n: by.get(x) ?? null, day: barDay(d, x, back), words: by.has(x) ? span(by.get(x)!) : '' })), ...(back ? { back } : {}) };
 }
-function sleep(d: Day, h: HomeDay): NightTold | BarsTold | EmptyTold {
-  const { L } = d, card = h.cards.sleep, title = L('Sleep', 'Søvn');
+function sleep(home: Day, h: HomeDay): NightTold | BarsTold | EmptyTold {
+  const d = nightly(home), { L } = d, card = h.cards.sleep, title = L('Sleep', 'Søvn');
   if (card.go) return { title, tile: L('No nights yet', 'Ingen nætter endnu'), none: L('Sleep with your watch on, or tap to add last night.', 'Sov med uret på, eller tryk og skriv nattens søvn.') };
   const ln = d.sleep.lastNight, n = ln.state === 'known' ? ln.night : undefined, normal = d.sleep.normal, off = n && normal ? n.minutes - normal.minutes : undefined, near = off !== undefined && Math.abs(off) < NEAR_NIGHT;
   const timed = n && n.start !== undefined && n.end !== undefined && !n.napsInside ? { from: clockAt((d.hourOf(n.start) + 24) % 24), until: clockAt((d.hourOf(n.end) + 24) % 24) } : undefined;
@@ -137,7 +137,10 @@ function sleep(d: Day, h: HomeDay): NightTold | BarsTold | EmptyTold {
     list(L('The nights before', 'Nætterne før'), nights.map((x) => ({ name: cap(dayName(d, x.day)), value: lengthOf(d, x.minutes) })), normal && L(`usually ${lengthOf(d, normal.minutes)} asleep`, `normalt ${lengthOf(d, normal.minutes)} søvn`)));   // without the time awake, so less than from the one usual time to the other
   const stages = n && timed && stagesOf(n), sum = (k: number) => lengthOf(d, stages!.reduce((a, [x, m]) => a + (x === k ? m : 0), 0));
   if (n && timed && stages) return { title, tile: span(n.minutes), value: lengthOf(d, n.minutes), pre: L('You slept', 'Du sov'), more: more || lengthOf(d, n.minutes), than: than || L('last night', 'i nat'), ...brief, say: tie(card.say[0]), ...timed, to: L('to', 'til'), kinds: [['REM', sum(2)], [L('Light', 'Let'), sum(1)], [L('Deep', 'Dyb'), sum(3)]], stages, ...page };
-  // a night without stages: the week's nights beside each other. Without last night: the newest one there is, by its own day
+  // a night without stages: the week's nights beside each other. A night the watch cut short is still last night, with what it got
+  const piece = ln.state === 'partial' ? { minutes: ln.recordedMin, unit: L('last night', 'i nat'), usual: L('Maybe more', 'Måske mere'), than: L('than the watch got', 'end uret fik'), brief: L('maybe more', 'måske mere') } : !d.nights.length && ln.state === 'missing' && ln.napMin ? { minutes: ln.napMin, unit: L('a nap', 'en lur'), usual: '', than: '' } : undefined;
+  if (piece) { const { minutes, ...said } = piece; return { title, tile: card.v, value: lengthOf(d, minutes), ...said, say: tie(card.say[0]), ...weekNights(d), ...page }; }
+  // without last night: the newest one there is, by its own day
   const newest = n ?? d.nights[0], value = lengthOf(d, newest.minutes);
   return { title, tile: n ? span(n.minutes) : card.v, value, unit: n ? L('last night', 'i nat') : shortly(d, newest.day), usual: n ? more : '', than: n ? than : '', ...brief, say: tie(card.say[0]), ...weekNights(d), ...(n ? {} : { old: true as const }), ...page };
 }
