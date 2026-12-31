@@ -117,11 +117,34 @@ object Core {
     return answer
   }
 
+  /** What he did on the watch that the open workout can't take any more, into its own workout (FromWrist.late). Null: nothing to do. */
+  @Synchronized
+  internal fun late(context: Context, note: JSONObject): JSONObject? {
+    val s = store(context)
+    val id = note.getString("id"); val workoutId = note.optString("workoutId")
+    val had = s.lines(workoutId)
+    val doneSeq = (0 until had.length()).map { had.getJSONObject(it) }.lastOrNull { it.optString("command") == "set.done" && it.optJSONObject("effect")?.optString("setId") == note.optString("undoes") && Rules.num(it.opt("atWall"))!! <= Rules.num(note.opt("at"))!! + 1000 }?.getLong("seq")
+    val l = FromWrist.late(s.state(), note, s.lastSeq(workoutId), doneSeq, wall().toDouble(), (wall() - mono()).toDouble()) ?: return null
+    val running = l.state?.optString("status") == "running"
+    val answer = JSONObject().put("status", "accepted").put("seq", l.line.getLong("seq")).put("rev", l.line.getLong("rev"))
+    s.save(id, answer, l.line, l.state, wall(), if (running) wall() else null)
+    log(context, "late line $workoutId:${l.line.getLong("seq")} ${l.line.getString("command")} from watch ($id)")
+    (l.line.getJSONObject("effect").opt("cancel") as? String)?.let { Alarms.cancel(context, it) }
+    if (running) {
+      Ring.clear(context)
+      safely("a reminder") { remind(context) }
+      safely("rest almost over") { Almost.check(context) }
+      WorkoutService.sync(context)
+    }
+    context.sendBroadcast(Intent(SAVED).setPackage(context.packageName))
+    return answer
+  }
+
   /** Lines the app has nothing to do for: its own hand-over, and the alarm's. (A workout it closed comes back in the answer.) */
   private val OWN = setOf("workout.adopt", "rest.alarm", "rest.alerted")
 
   /** The clock was set, or the phone restarted: say so first, so every time kept is in the clock of now (journal.ts, `clock.moved`). */
-  private fun checkClock(context: Context) {
+  internal fun checkClock(context: Context) {
     val state = store(context).state()?.takeIf { it.getString("status") == "running" } ?: return
     val was = state.getJSONObject("clock")
     val at = mono(); val wall = wall()
@@ -131,8 +154,9 @@ object Core {
 
   private fun touched(context: Context) = store(context).meta("touched")?.toLongOrNull() ?: 0L
 
-  /** How long until the open workout counts as forgotten. */
-  fun untilForgotten(context: Context) = (touched(context) + FORGOTTEN_MS - wall()).coerceAtLeast(0)
+  /** How long until the open workout counts as forgotten, and when that is. */
+  fun untilForgotten(context: Context) = (forgottenAt(context) - wall()).coerceAtLeast(0)
+  fun forgottenAt(context: Context) = touched(context) + FORGOTTEN_MS
 
   /** The workout to show: open, and not forgotten. */
   fun open(context: Context): JSONObject? = store(context).state()?.takeIf { it.getString("status") == "running" && untilForgotten(context) > 0 }
@@ -243,6 +267,7 @@ object Core {
   @Synchronized
   fun repair(context: Context, why: String) {
     checkClock(context)
+    Wrist.fetch?.invoke(context)
     val state = store(context).state()
     // Android started the service again after a kill: that is the rest's own timer coming late, not an accident
     val lateMs = if (why == SERVICE_RESTARTED) OVER_MS else Rules.LATE_ALERT_MS.toLong()

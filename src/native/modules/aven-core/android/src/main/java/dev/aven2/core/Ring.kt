@@ -32,6 +32,7 @@ object Ring {
   private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
   fun say(context: Context, state: JSONObject, step: Int) {
+    if (Wrist.hears(context, state, step)) { Core.log(context, "alert $step: his watch says it"); return }
     Surfaces.channels(context)
     val allowed = manager(context).areNotificationsEnabled()
     val alert = manager(context).getNotificationChannel(Surfaces.channel(step))
@@ -66,6 +67,7 @@ object Ring {
 
   /** Ten seconds left (Almost): felt wherever he is, never heard. "Rest over" switched off, or only its buzz, in the phone's settings is a no to this too. */
   fun almost(context: Context, leftMs: Long) {
+    if (Core.open(context)?.let { Wrist.hears(context, it, Wrist.ALMOST) } == true) { Core.log(context, "rest almost over: his watch says it"); return }
     Surfaces.channels(context)
     val alert = manager(context).getNotificationChannel(Surfaces.CH_ALERT)
     val off = !alert.shouldVibrate() || (manager(context).areNotificationsEnabled() && alert.importance == NotificationManager.IMPORTANCE_NONE)

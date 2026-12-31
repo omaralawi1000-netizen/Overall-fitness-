@@ -155,6 +155,7 @@ class WorkoutService : Service() {
     /** Make what is shown match the saved workout: started, redrawn or gone. */
     fun sync(context: Context) {
       val app = context.applicationContext
+      Wrist.tell(app)
       // an alert for something that is no longer so: left behind when the core was stopped at that moment
       val open = Core.open(app)
       if (open == null || (open.optJSONObject("rest")?.getString("phase") !in OVER && Core.nudged(app, open) == Nudge.OVER)) Ring.clear(app)

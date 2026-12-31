@@ -139,6 +139,7 @@ export function checkRecord(r: unknown): string | null {
         (o.planned !== undefined && !numbers(o.planned)) ||
         (o.done !== undefined && !(dictionary(o.done) && number(o.done.at) &&
           Object.entries(o.done).every(([k, v]) => k === 'entered' ? validEntered(v) : number(v))))) return 'bad set';
+      if (o.restAfter !== undefined && !(dictionary(o.restAfter) && number(o.restAfter.sec) && number(o.restAfter.planSec) && (o.restAfter.started === undefined || o.restAfter.started === true))) return 'bad rest';
       break;
     case 'exercise':
       if (!string(o.name) || !strings(o.muscles) || !strings(o.equipment) || !optional(o, ['nameDa', 'family', 'logType'], text) ||

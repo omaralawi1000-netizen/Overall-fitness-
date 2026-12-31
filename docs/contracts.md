@@ -156,10 +156,13 @@ after the clock was set is right already and is left alone. Until that line is i
   keep a rest per set first.
 - **The Coach's notice door** (plan 3.4) shares the core's store but is not one of these three contracts.
 
+**A set the watch brings late** (30 Dec): the core writes `set.done`, `undo.last` or `workout.finish` for a workout that is over, or that isn't the one it holds, or whose next set is another by now, as the next line of that workout (`FromWrist.late`; not a request, so `decide()` and its cases are as before). Such a Done has no `rest` in its effect, so history leaves the rest alone. What history does with it when the workout was finished or thrown away: `docs/watch.md`, "Never dropped" (`tooLate` in `record.ts`). A core that no longer knows the workout numbers the line by the clock, above any number it can have used. **A set may also carry `last`** (30 Dec): the same set the last time he did the exercise, for the watch to show; nothing is worked out from it.
+
 ## Open points for the watch app (from the watch proving step on his watch, 9 Dec 2026)
 
 Proven on his Galaxy Watch Ultra (Wear OS 6, One UI 8 Watch) with a throwaway test app; results, records and the test
-app in `docs/native-app.md` "Stage 0, the watch proving step". What the real watch app must build in:
+app in `docs/native-app.md` "Stage 0, the watch proving step". What the real watch app must build in (built 30 Dec in `src/watch/`, how: `docs/watch.md`;
+pulse is not in it):
 
 - **Samsung can switch the watch app's notifications off by itself.** Two seconds after install the watch logged
   "AllowedList from phone has no dev.aven2.watchtest. So set as blocked state.": the phone's Galaxy Wearable keeps the

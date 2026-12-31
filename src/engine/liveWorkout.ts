@@ -58,7 +58,7 @@ export function doneSet(c: LogCtx, setId: string, typed?: Typed): (Extract<Logge
   // the rest comes after the round of a superset, not between the two
   const then = W.turns(W.setsOf(c.records, session.id).map((g) => ({ ...g, sets: g.sets.map((s) => (s.id === setId ? { ...s, done: { ...done, at: c.now } } : s)) }))).find((t) => t.set.id === setId);
   const best = set.type === 'working' && !!T.newBest(x.logType, done, T.priorFor(c.records, session, slot, set));
-  const ops = [...W.cameBack(c.records, session, c.now).ops, ...W.resumeSession(session, c.now), ...W.tickSet({ session: { ...session, state: 'active' }, set, done, now: c.now, restSec: then?.straightOn ? 0 : slot.restSec ?? restDefault(c) }),
+  const ops = [...W.restTaken(c.records, session, c.now, false), ...W.cameBack(c.records, session, c.now).ops, ...W.resumeSession(session, c.now), ...W.tickSet({ session: { ...session, state: 'active' }, set, done, now: c.now, restSec: then?.straightOn ? 0 : slot.restSec ?? restDefault(c) }),
     ...(typed ? goAlong(c, { ...at, set: { ...set, done: { ...done, at: c.now } } }, cleared(x.logType, typed)) : [])];
   const label = set.type === 'warmup' ? 'W' : W.shownNumber(c.records, set);
   const r = change(setId, 'set.tick', `Ticked set ${label} of ${x.name}: ${done.reps ?? '–'} × ${done.kg ?? 0} kg`, ops);
@@ -216,7 +216,7 @@ export function exerciseNotes(records: AnyRecord[], slotId: string): { now?: str
 /** The rest that runs now, longer (+30) or shorter (−15). */
 export const adjustRest = (c: LogCtx, id: string, sec: number): Logged =>
   onSession(c, id, 'rest.adjust', () => `Rest ${sec > 0 ? '+' : ''}${sec} s`, (s) => W.adjustRest(s, sec, c.now));
-export const skipRest = (c: LogCtx, id: string): Logged => onSession(c, id, 'rest.skip', () => 'Skipped the rest', W.skipRest);
+export const skipRest = (c: LogCtx, id: string): Logged => onSession(c, id, 'rest.skip', () => 'Skipped the rest', (s) => [...W.restTaken(c.records, s, c.now, true), ...W.skipRest(s)]);
 export const pauseWorkout = (c: LogCtx, id: string): Logged => onSession(c, id, 'session.pause', (s) => `Paused ${s.name}`, (s) => { const back = W.cameBack(c.records, s, c.now); return [...back.ops, ...W.pauseSession(back.session, c.now)]; });
 export const resumeWorkout = (c: LogCtx, id: string): Logged => onSession(c, id, 'session.resume', (s) => `Resumed ${s.name}`, (s) => W.resumeSession(s, c.now));
 export const renameWorkout = (c: LogCtx, id: string, name: string): Logged => onSession(c, id, 'session.rename', () => 'Renamed the workout', (s) => T.rename(s, name));

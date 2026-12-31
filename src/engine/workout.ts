@@ -160,7 +160,7 @@ export function tickSet(o: { session: Session; set: WorkSet; done: Omit<SetDone,
 
 /** Untick: the set is not done any more; a rest it started stops. */
 export function untickSet(session: Session, set: WorkSet): Op[] {
-  const ops: Op[] = [{ op: 'update', id: set.id, set: { done: null } }];
+  const ops: Op[] = [{ op: 'update', id: set.id, set: { done: null, ...(set.restAfter ? { restAfter: null } : {}) } }];
   if (session.rest?.afterSetId === set.id) ops.push({ op: 'update', id: session.id, set: { rest: null } });
   return ops;
 }
@@ -187,6 +187,25 @@ export function adjustRest(s: Session, deltaSec: number, now: number): Op[] {
   if (s.rest.pausedLeftMs !== undefined) return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, totalSec, pausedLeftMs: Math.max(0, s.rest.pausedLeftMs + deltaSec * 1000) } } }];
   const from = deltaSec > 0 ? Math.max(now, s.rest.endsAt) : s.rest.endsAt;
   return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, totalSec, endsAt: Math.max(now, from + deltaSec * 1000) } } }];
+}
+/** Longer than this he was away, not resting. */
+const REST_MAX_SEC = 30 * 60;
+/**
+ * The rest he really took, kept with the set it came after, as it ends: with Start (`started`) or with the next Done. The clock itself is
+ * gone from the workout then, and what he does with his rests is worth more to the Coach than what was planned.
+ */
+export function restTaken(records: AnyRecord[], s: Session, now: number, started: boolean): Op[] {
+  const rest = s.rest;
+  if (!rest || !records.some((r) => r.kind === 'set' && r.id === rest.afterSetId && !r.deleted && !!r.done)) return [];
+  let paused = 0, since: number | undefined;
+  for (const e of s.events) {
+    if (e.type === 'pause') since = e.at;
+    else if (since !== undefined) { paused += Math.max(0, e.at - Math.max(since, rest.startedAt)); since = undefined; }
+  }
+  if (since !== undefined) paused += Math.max(0, now - Math.max(since, rest.startedAt));
+  const sec = Math.round((now - rest.startedAt - paused) / 1000);
+  if (sec < 0 || sec > REST_MAX_SEC) return [];
+  return [{ op: 'update', id: rest.afterSetId!, set: { restAfter: { sec, planSec: rest.totalSec, ...(started ? { started: true } : {}) } } }];
 }
 export function skipRest(s: Session): Op[] { return s.rest ? [{ op: 'update', id: s.id, set: { rest: null } }] : []; }
 

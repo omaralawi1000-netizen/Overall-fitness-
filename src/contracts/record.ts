@@ -14,7 +14,7 @@ import type { AnyRecord, Rest, Session, SetDone, SetPlan, Slot, WorkSet } from '
 import type { NewRecord, Op } from '../engine/plan';
 import { dayKeyAt } from '../engine/time';
 import { deepEqual } from '../engine/util';
-import { beginPlanned, cameBack, discardSession, finishAtLastSet, finishSession, pauseSession, resumeSession, startSession, untickSet } from '../engine/workout';
+import { beginPlanned, cameBack, discardSession, finishAtLastSet, finishSession, FORGOTTEN_AFTER_MS, pausedUntil, pauseSession, restTaken, resumeSession, startSession, untickSet } from '../engine/workout';
 import { SURFACE_SOURCE } from './commands';
 import type { CoreRest, CoreSet, JournalLine, Numbers } from './journal';
 
@@ -211,15 +211,19 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
   const set = ef.setId ? (byId.get(ef.setId) as WorkSet | undefined) : undefined;
   if (ef.setId && (!set || set.kind !== 'set')) return `set ${ef.setId} is not in history`;
   const open = !session.deleted && (session.state === 'active' || session.state === 'paused');
+  // taken out in the app since: only a Done brings it back, and what else was said about it holds nothing up
+  if (set?.deleted && line.command !== 'set.done') return restOps();
   switch (line.command) {
     case 'set.done': {
+      const back = open ? null : tooLate(session, records, line.atWall);
+      if (back === 'gone') return [];
       const slot = byId.get(set!.slotId) as Slot | undefined;
       const swapped = !!slot && !!ef.exerciseId && ef.exerciseId !== slot.exerciseId;
       // ticked in the app as well, in the same moment: it is one set, and what he typed there stays. On the exercise he had
       // swapped it for: he did both
-      if (set!.done && !set!.deleted) return swapped ? backOnItsOwn(session, records, slot, set!, line) : [];
+      if (set!.done && !set!.deleted) return [...(swapped || session.deleted || session.state === 'discarded' ? back ?? [] : []), ...(swapped ? backOnItsOwn(session, records, slot, set!, line) : [])];
       // taken out in the app in the same moment: he did it, so it stays, with its exercise
-      return [...(open && session.state === 'paused' && (session.pausedAt ?? 0) <= line.atWall ? resumeSession(session, line.atWall) : cameBack(records, session, line.atWall).ops),
+      return [...restTaken(records, session, ef.logged!.atWall, false), ...(back ?? (open && session.state === 'paused' && (session.pausedAt ?? 0) <= line.atWall ? resumeSession(session, line.atWall) : cameBack(records, session, line.atWall).ops)),
         ...(slot?.deleted && !swapped ? [{ op: 'update' as const, id: slot.id, set: { deleted: null } }] : []),
         { op: 'update', id: set!.id, set: { done: done(ef.logged!), skipped: null, deleted: null } },
         ...(swapped ? backOnItsOwn(session, records, slot, set!, line) : []), ...restOps()];
@@ -227,8 +231,11 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     case 'set.adjust':
       return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
     case 'rest.add':
-    case 'rest.skip':
       return restOps();
+    case 'rest.skip': {
+      const ops = restOps(); // none: he went on in the app since, and that kept it
+      return ops.length ? [...restTaken(records, session, line.atWall, true), ...ops] : ops;
+    }
     case 'workout.pause': {
       if (outdated()) return [];
       const back = cameBack(records, session, line.atWall);
@@ -237,16 +244,22 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     case 'workout.resume':
       return outdated() ? [] : [...resumeSession(session, line.atWall), ...restOps()];
     case 'undo.last':
-      if (ef.undid === 'set.done') return [...untickSet(session, set!), ...restOps()];
+      if (ef.undid === 'set.done') return [...untickSet(session, set!), ...restOps(),
+        // over, and that was all there was in it: as empty as one thrown away, until its set comes again
+        ...(session.state === 'finished' && !records.some((r) => r.kind === 'set' && r.sessionId === session.id && r.id !== set!.id && !r.deleted && r.done) ? [{ op: 'update' as const, id: session.id, set: { state: 'discarded' } }] : [])];
       if (ef.undid === 'set.adjust') return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
       // the undo of an edit carries the whole list as it was: history is made to match it, bringing back what the edit removed
       if (ef.undid === 'workout.edit') return edited(syncSets(session, ef.sets ?? [], records));
       return 'unknown undo';
     case 'workout.edit':
       return edited(syncSets(session, ef.sets ?? [], records));
-    case 'workout.finish':
-      if (!open) return [];
-      return ef.ended === 'discarded' ? discardSession(session, line.atWall) : ef.end === 'lastSet' ? finishAtLastSet(records, session) : finishSession(session, line.atWall);
+    case 'workout.finish': {
+      // finished on the watch or the locked phone, and a set done here after that: he went on
+      if (!open || records.some((r) => r.kind === 'set' && !r.deleted && r.sessionId === session.id && !!r.done && r.done.at > line.atWall + 1000)) return [];
+      // he took every set he did out in the app since: nothing is left in it, and it is thrown away, as the app's own Finish does
+      const did = records.filter((r) => r.kind === 'set' && r.sessionId === session.id && r.done);
+      return ef.ended === 'discarded' || (did.length && did.every((r) => r.deleted)) ? discardSession(session, line.atWall) : ef.end === 'lastSet' ? finishAtLastSet(records, session) : finishSession(session, line.atWall);
+    }
     case 'clock.moved':
       // set: every time moves with it, the rest's too; restarted: only the rest was timed again
       return ef.shiftMs ? (open ? shifted(session, records, line, o.dayStartHour ?? 0) : []) : restOps();
@@ -264,6 +277,26 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     if (ef.rest === undefined || !open || o.restSince || outdated()) return [];
     return ef.rest || session!.rest ? [{ op: 'update', id: session!.id, set: { rest: ef.rest ? restOf(ef.rest, line.command === 'set.done' ? undefined : session!.rest) : null } }] : [];
   }
+}
+
+/**
+ * A set done on the watch comes in after its workout was over here (docs/watch.md, "Never dropped"). One he finished gets as long as
+ * he trained. One thrown away with nothing in it comes back finished: Finish does that when no set has arrived yet, and he
+ * can throw it away again, but lost sets he can't get back. One thrown away with sets in it was his own
+ * choice, and stays so, unless he went on with it on the watch after that.
+ */
+function tooLate(s: Session, records: AnyRecord[], at: number): Op[] | 'gone' {
+  if (s.deleted || s.state === 'discarded') {
+    const thrown = s.deleted?.at ?? s.endedAt ?? 0;
+    if (at <= thrown && records.some((r) => r.kind === 'set' && r.sessionId === s.id && r.done && (s.deleted || !r.deleted))) return 'gone';
+    const events = s.events.filter((e) => e.type !== 'discard' && e.type !== 'finish' && e.at <= at);
+    return [{ op: 'update', id: s.id, set: { deleted: null, state: 'finished', endedAt: at, pausedMs: pausedUntil({ ...s, events }, at), pausedAt: null, rest: null, events: [...events, { type: 'finish', at }] } }];
+  }
+  if (s.endedAt === undefined || at <= s.endedAt) return [];
+  // hours after its end he wasn't training in between
+  const was = s.endedAt, away = at - was >= FORGOTTEN_AFTER_MS;
+  return [{ op: 'update', id: s.id, set: { endedAt: at, pausedMs: s.pausedMs + (away ? at - was : 0), events: [...s.events.filter((e) => e.type !== 'finish'),
+    ...(away ? [{ type: 'pause' as const, at: was }, { type: 'resume' as const, at }] : []), { type: 'finish' as const, at }] } }];
 }
 
 function restOf(r: CoreRest, was: Rest | undefined): Rest {

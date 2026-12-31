@@ -449,52 +449,49 @@ function s1c(only) {
 }
 
 // ---- W1: the wrist's Done reaches the core (the watch proving step) ------------------------------------------------
-// Each watch message goes through the door's "wrist" method, which is exactly what the Data Layer listener calls
-// (Wrist.handle); the transport itself is proven on his paired phone and watch (watch-proof.mjs link-proof).
+// Each of the watch's letters goes through the door's "wrist" method, which is exactly what the Data Layer listener calls
+// (Wrist.read); the way between the two is proven on his paired phone and watch (watch.mjs wake).
 function w1() {
   fresh();
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(4000);
   const w = `w1-${Date.now()}`;
-  begin(w);
+  begin(w, SETS.map((x) => ({ ...x, restSec: 120 }))); // no rest runs out while a step is being checked
   const r = rev();
   sh('input keyevent KEYCODE_HOME');
   sleep(1500);
   const killed = kill(PKG);
   sleep(1000);
   check('W1', 'no JavaScript running: the app\'s process is gone, the core\'s is alive', !procs().app && !!procs().core, { killed, ...procs() });
-  const wrist = (msg) => door('wrist', JSON.stringify(msg));
+  const now = () => state().clock.offset + mono();
+  const note = (id, command, params = {}, more = {}) => ({ id: `${w}-${id}`, at: now(), workoutId: w, command, params, ...more });
+  const letter = (...notes) => door('wrist', JSON.stringify({ notes, hears: null }));
   const dones = (setId) => door('lines', w).filter((l) => l.command === 'set.done' && l.effect?.setId === setId).length;
-  const ask = wrist({ requestId: 'ask-1', ask: 'state' });
-  check('W1', 'the watch asks: the workout, its revision, set 1 next, nothing changed', ask.state?.rev === r && ask.state.next?.setId === 's1' && !ask.answer && rev() === r, ask);
-  const done = { requestId: `w-${w}-1`, command: 'set.done', workoutId: w, forRev: r, params: { setId: 's1' } };
-  const a1 = wrist(done);
+  const n1 = note(1, 'set.done', { setId: 's1' });
+  letter(n1);
   const s1 = state();
-  check('W1', 'Done from the watch: set 1 recorded once, the rest started, no JavaScript running',
-    a1.answer?.status === 'accepted' && s1.rev === r + 1 && s1.rest?.phase === 'running' && dones('s1') === 1 && !procs().app, { answer: a1.answer, rev: s1.rev, rest: s1.rest?.phase, ...procs() });
-  check('W1', 'the reply gives the watch the new rest (its end time) and set 2 next', a1.state?.rest?.phase === 'running' && a1.state.rest.endsAtWall === s1.rest.endsAtWall && a1.state.next?.setId === 's2' && a1.state.done === 1, a1.state);
+  check('W1', 'Done from the watch: set 1 recorded once, the rest started from the watch\'s time, no JavaScript running',
+    s1.rev === r + 1 && s1.rest?.phase === 'running' && Math.abs(s1.rest.endsAtWall - s1.rest.totalSec * 1000 - n1.at) < 50 && dones('s1') === 1 && !procs().app, { rev: s1.rev, rest: s1.rest, at: n1.at, ...procs() });
   const line = door('lines', w).find((l) => l.command === 'set.done');
   check('W1', 'the line says it came from the watch', line?.source === 'watch', line);
-  const n1 = notification();
-  check('W1', 'the phone\'s notification moves on too (set 2, the rest counting down)', n1?.text?.startsWith('Set 2') && n1.countdown, n1);
-  // the same message again: a double tap, or the watch resending because the answer crossed it
-  const a2 = wrist(done);
-  check('W1', 'the same Done again (same requestId) counts once', rev() === r + 1 && dones('s1') === 1 && dones('s2') === 0, a2.answer);
-  // a Done for set 1 with a new id, made at the first revision (another surface still showing set 1)
-  const a3 = wrist({ ...done, requestId: `w-${w}-stale` });
-  check('W1', 'a stale Done (made at the first revision) is refused, and the reply shows the workout as it is', a3.answer?.status === 'refused' && a3.answer.reason === 'stale' && a3.state?.rev === r + 1 && rev() === r + 1, a3);
-  // offline then back: the watch held its Done for set 2; nothing changed meanwhile, so it goes through once
-  const held = { requestId: `w-${w}-2`, command: 'set.done', workoutId: w, forRev: r + 1, params: { setId: 's2' } };
+  const n = notification();
+  check('W1', 'the phone\'s notification moves on too (set 2, the rest counting down)', n?.text?.startsWith('Set 2') && n.countdown, n);
+  letter(n1);
+  check('W1', 'the same letter again counts once', rev() === r + 1 && dones('s1') === 1 && dones('s2') === 0, { rev: rev() });
+  letter(n1, note('1b', 'set.done', { setId: 's1' }));
+  check('W1', 'a new Done for a set already done changes nothing', rev() === r + 1 && dones('s1') === 1, { rev: rev() });
+  // the phone in the locker: he skipped the rest and did set 2 five seconds ago; both arrive now, in one letter
+  const skip = note(2, 'rest.skip', {}, { restOf: 's1' }), n2 = note(3, 'set.done', { setId: 's2' });
   sleep(5000);
-  const a4 = wrist(held);
-  const a4b = wrist(held);
-  check('W1', 'offline then back: the held Done is recorded once, even sent twice', a4.answer?.status === 'accepted' && rev() === r + 2 && dones('s2') === 1, { first: a4.answer, again: a4b.answer });
-  // offline then back, but set 3 was done on the phone meanwhile: the watch's held Done is stale
-  const fromLock = send(w, 'set.done', { setId: 's3' }, r + 2, 'lock');
-  const a5 = wrist({ requestId: `w-${w}-3`, command: 'set.done', workoutId: w, forRev: r + 2, params: { setId: 's3' } });
-  check('W1', 'offline then back after a Done on the phone: the watch\'s Done is refused, set 3 counted once, set 4 untouched',
-    fromLock.status === 'accepted' && a5.answer?.status === 'refused' && a5.answer.reason === 'stale' && dones('s3') === 1 && dones('s4') === 0, { fromLock, answer: a5.answer });
-  check('W1', 'and the watch is told the workout as it is (set 4 next)', a5.state?.rev === r + 3 && a5.state.next?.setId === 's4', a5.state);
+  letter(skip, n2);
+  const s2 = state();
+  check('W1', 'away and back: what he did meanwhile goes in once, with its own time', s2.rev === r + 3 && dones('s2') === 1 && Math.abs(s2.rest.endsAtWall - s2.rest.totalSec * 1000 - n2.at) < 50, { rev: s2.rev, rest: s2.rest, at: n2.at });
+  // away, and set 3 done on the phone meanwhile: the watch's own Done for it is the same set
+  const n3 = note(4, 'set.done', { setId: 's3' }), late = note(5, 'rest.skip', {}, { restOf: 's2' });
+  const fromLock = send(w, 'set.done', { setId: 's3' }, r + 3, 'lock');
+  letter(n3, late);
+  check('W1', 'done on both while apart: set 3 counted once, its rest left alone, set 4 untouched',
+    fromLock.status === 'accepted' && dones('s3') === 1 && dones('s4') === 0 && rev() === r + 4 && state().rest?.afterSetId === 's3', { fromLock, rev: rev(), rest: state().rest });
   const all = door('lines', w);
   const steps = all.filter((l) => !l.command.startsWith('rest.') && l.command !== 'workout.adopt').map((l) => `${l.command} ${l.effect?.setId ?? ''} ${l.source}`.replace('  ', ' '));
   check('W1', 'the core\'s lines are in order with nothing doubled (start, s1 watch, s2 watch, s3 lock)', all.every((l, i) => l.seq === i + 1)
@@ -509,11 +506,11 @@ function w1() {
   sleep(1500);
   kill(PKG);
   sleep(1000);
-  const a6 = wrist({ requestId: `w-${w}-4`, command: 'set.done', workoutId: w, forRev: rev(), params: { setId: 's4' } });
+  letter(note(6, 'set.done', { setId: 's4' }));
   openApp();
   const rec2 = recorded();
   check('W1', 'a second opening records the next watch Done too (recording carries on after its first pass)',
-    a6.answer?.status === 'accepted' && rec2 && rec2.history[0]?.sets.filter((x) => x.done).length === 4 && !Object.values(rec2.done).some((d) => d.parked), rec2);
+    dones('s4') === 1 && rec2 && rec2.history[0]?.sets.filter((x) => x.done).length === 4 && !Object.values(rec2.done).some((d) => d.parked), rec2);
 }
 
 // ---- W2: the rest-over alert with the app killed: on the alarm volume, with a Done for the next set ----------------

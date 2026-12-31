@@ -10,6 +10,23 @@ Omar, on his Samsung: "there is not enough blur behind the widgets", "there's st
 - **Not touched:** the glass of the buttons themselves (waits for his yes to the sketch's new one). No saved data changes shape.
 - **Next:** the whole app on the OnePlus (the openings on film), then his Samsung. Looks go to him only as pictures from a real phone.
 
+## Session: Aven on his watch, built (30 Dec 2026; branch `claude/project-thread-rvt2s9`, on top of the test app's branch)
+Omar: "Yes, you can do whatever you want. Just do it as good as possible with the best animations." `docs/watch.md`, code `src/watch/`. For the test app.
+- **The gym floor look with its movement**, drawn by the app itself: Done comes apart into two buttons, the sun comes in at Go. Set, rest, Go, paused, all done, saved, arm down; English and Danish; numbers changed with a finger or the touch edge.
+- **One workout on both** (two letters, `FromWrist.kt` in both apps). Several sets with the phone in the locker are handed over with their own times. The phone keeps still while the watch buzzes.
+- **The bar** says the exercise while he lifts and only the time while he rests, never longer than stands still.
+- **The real rest** is kept with every set (`restAfter`), from phone and watch.
+- **Tried on a computer only.** Not proven: that the phone wakes the watch when Aven was never opened there, and everything only a wrist can judge.
+- **Next:** a test app with the phone's part in it, then `watch.mjs wake` on his watch. After that: start from the watch.
+
+## Session: the workout on his watch, facts and pictures (30 Dec 2026; branch `claude/project-thread-rvt2s9`)
+`docs/watch.md`. **Proposed, nothing built.** Twelve screens drawn at his watch's size: set, rest, go, missed rest, other numbers, the end, arm down, phone away.
+- The timer and our buzzes need our own app on the watch. Buzz, Done and pulse were proven on his wrist 9 Dec; the real phone link and the battery were not.
+- Pulse is shown and saved, and never changes the rest by itself.
+- **Later the same day:** he picked the gym floor over black. Drawn moving, with the whole workout and the buzzes that get him to the bar on time. The watch's Now Bar takes other apps' timers; how ours looks there only his watch can say.
+- **Watch test run with him, 30 Dec 21:36:** he sees the timer and feels the buzz (0.04 s), the watch reaches his Samsung. He wants Aven in the Now Bar the whole workout: planned in `docs/watch.md`, lines to try with `link-words`. `link-proof` now refuses a Samsung, because his real log is in the test app there.
+- **Next:** his yes, then that test (about ten minutes with his watch).
+
 ## Session: Home that is ready when he is, the plan and step one (29 Dec 2026; branch `claude/project-thread-7pzvnv`, on top of the test app's branch)
 Omar: "I want it to be adaptive", then "I want the coach to be independent. I don't want it to be fixed on anything." `docs/adaptive.md`. His yes to the Coach thinking by itself on his key: "Yes, it can. But it has to be worth it. It has to be fucking amazing."
 - **The one way:** the Coach decides what Home says, the big number and the button, and writes the day ahead in a few pages; what he usually opens decides which widget stands on top. Nothing changes while he looks.

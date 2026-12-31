@@ -44,6 +44,8 @@ export interface CoreSet {
   /** what Done logs, unless changed first */
   plan: Numbers;
   done?: Numbers & { atWall: number };
+  /** the same set the last time he did this exercise, as its row in the app shows it: only to be read, on the wrist */
+  last?: Numbers;
   /** left out of what is still to do (skipped, or trimmed by a short finish): passed over, never counted */
   out?: true;
   /** rest after this set, in seconds; 0 = none */
@@ -166,7 +168,7 @@ const ticketFor = (workoutId: string, rev: number) => `${workoutId}#${rev}`;
 
 /** Check a list of sets handed to the core: unique ids, sane numbers, known types. A hand-over (`handed`) comes from
  *  history, which writes nothing back from it, so its exercises may take turns, each set with a rest of its own. */
-const SET_KEYS: readonly string[] = ['id', 'slotId', 'exerciseId', 'exercise', 'type', 'plan', 'done', 'restSec', 'out'];
+const SET_KEYS: readonly string[] = ['id', 'slotId', 'exerciseId', 'exercise', 'type', 'plan', 'done', 'last', 'restSec', 'out'];
 
 export function readSets(raw: unknown, handed = false): { ok: true; sets: CoreSet[] } | { ok: false; error: string } {
   if (!Array.isArray(raw)) return { ok: false, error: 'not a list' };
@@ -186,6 +188,8 @@ export function readSets(raw: unknown, handed = false): { ok: true; sets: CoreSe
     if (o.out !== undefined && o.out !== true) return { ok: false, error: `${at}: out is true or not there` };
     const plan = saneNumbers(o.plan);
     if (plan) return { ok: false, error: `${at}: plan ${plan}` };
+    const last = o.last === undefined ? undefined : saneNumbers(o.last);
+    if (last) return { ok: false, error: `${at}: last ${last}` };
     if (o.done !== undefined) {
       const d = o.done as Record<string, unknown>;
       const bad = saneNumbers(d, ['atWall']);

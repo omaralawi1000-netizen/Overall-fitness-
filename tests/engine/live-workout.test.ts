@@ -45,6 +45,23 @@ describe('the running workout, one function per tap', () => {
     expect(live.doneSet(w.ctx(), 'a2')).toEqual({ ok: false, why: 'missing' });
   });
 
+  it('the rest he really took stays with the set it came after: to Start, or to the next Done; never a pause or an hour away', async () => {
+    const w = await workout();
+    await w.run((c) => live.doneSet(c, 'a1')); w.c.tick(40_000);
+    await w.run((c) => live.adjustRest(c, 'w', 15)); w.c.tick(33_000);
+    await w.run((c) => live.skipRest(c, 'w'));
+    expect(w.set('a1').restAfter).toEqual({ sec: 73, planSec: 105, started: true });
+    w.c.tick(30_000); await w.run((c) => live.doneSet(c, 'a2'));
+    expect(w.set('a1').restAfter, 'the lifting is not rest').toMatchObject({ sec: 73 });
+    // over time and no Start: it is known to the next Done
+    w.c.tick(50_000); await w.run((c) => live.pauseWorkout(c, 'w')); w.c.tick(300_000); await w.run((c) => live.resumeWorkout(c, 'w'));
+    w.c.tick(100_000); await w.run((c) => live.doneSet(c, 'p1'));
+    expect(w.set('a2').restAfter).toEqual({ sec: 150, planSec: 90 });
+    await w.run((c) => live.undoneSet(c, 'a2')); expect(w.set('a2').restAfter).toBeUndefined();
+    w.c.tick(3_600_000); await w.run((c) => live.doneSet(c, 'u1'));
+    expect(w.set('p1').restAfter).toBeUndefined();
+  });
+
   it('Done on a paused workout carries on with it, in one step and one Undo', async () => {
     const w = await workout();
     await w.run((c) => live.pauseWorkout(c, 'w'));

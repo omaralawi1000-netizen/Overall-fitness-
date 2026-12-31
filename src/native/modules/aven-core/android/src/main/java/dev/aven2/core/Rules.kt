@@ -140,7 +140,7 @@ object Rules {
   }
 
   // ── sets (journal.ts readSets) ──
-  private val SET_KEYS = setOf("id", "slotId", "exerciseId", "exercise", "type", "plan", "done", "restSec", "out")
+  private val SET_KEYS = setOf("id", "slotId", "exerciseId", "exercise", "type", "plan", "done", "last", "restSec", "out")
 
   private fun saneNumbers(raw: Any?, extra: Set<String> = emptySet()): String? {
     val o = raw as? JSONObject ?: return "is not an object"
@@ -171,6 +171,7 @@ object Rules {
       if (rest == null || !isInt(rest) || rest < 0 || rest > 3600) return "$at: rest must be 0–3600 s"
       if (o.has("out") && o.get("out") != true) return "$at: out is true or not there"
       saneNumbers(o.opt("plan"))?.let { return "$at: plan $it" }
+      if (o.has("last")) saneNumbers(o.get("last"))?.let { return "$at: last $it" }
       if (o.has("done")) {
         val d = o.get("done")
         saneNumbers(d, setOf("atWall"))?.let { return "$at: done $it" }

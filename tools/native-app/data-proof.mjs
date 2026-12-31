@@ -1355,7 +1355,12 @@ function watch() {
   step('synced again, nothing is there twice', () => {
     toWatch();
     syncAgain();
-    const again = dayFile('synced-again'), c = compare(first, again);
+    const again = dayFile('synced-again');
+    // the hourly note can fall between the two readings: one more time of day with the same count on today's record is no double
+    const had = new Map(live(first, 'healthDay').map((d) => [d.id, d]));
+    const noted = (d) => { const was = had.get(d.id), n = was?.stepsAt?.length ?? 0; return n > 0 && d.steps === was.steps && d.stepsAt?.length === n + 1 && JSON.stringify(d.stepsAt.slice(0, n)) === JSON.stringify(was.stepsAt) && d.stepsAt[n][1] === d.steps; };
+    const same = (d) => ({ ...d, stepsAt: had.get(d.id).stepsAt, updatedAt: had.get(d.id).updatedAt, rev: had.get(d.id).rev, stamp: had.get(d.id).stamp });
+    const c = compare(first, { ...again, records: again.records.map((r) => (r.kind === 'healthDay' && noted(r) ? same(r) : r)) });
     first = again;
     return { ok: c.same, detail: c };
   });
