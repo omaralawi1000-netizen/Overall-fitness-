@@ -266,6 +266,15 @@ With the switch on the new Home got 9.1 of 10. What that look found, and the rul
 - **The bar at the bottom** goes over from Home's own to the app's in 240 ms on another tab (`TabBar.tsx`, `SHOW`); 110 looked like a jump from blue to black. Over a page pushed on Home it doesn't fade: the page brings it along.
 - **Back to now after 20 seconds, but the evening's now is the night:** from about an hour and a quarter before the time to go to bed (earlier with an early alarm). After setting the alarm in the evening Home rightly stays there. While he reads his widgets it waits two minutes.
 
+### Between the tabs: one land that zooms to the gym (plan, 31 Dec; nothing built)
+The idea: from Home to Train the land moves in to the gym as one connected movement. **Waits for Omar's yes to that movement in the sketch;** nothing here starts before it. In the app four parts are missing:
+1. **One land behind all tabs.** Today it lives inside Home's own view and stops on the other tabs.
+2. **Screens that let it through.** Train and Food are still the old, solid screens with a background of their own.
+3. **A gym the land can go into:** a picture for it, and the way there.
+4. **One movement for land, bar and content,** led by the finger and turned around in the middle like any other.
+
+Order (Claude's proposal, the coordinator agrees): after his yes, 1 and 4 with the old screens left solid, measured on the OnePlus. The zoom itself comes with the new Train screen: before that it would end behind a solid page.
+
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
 
