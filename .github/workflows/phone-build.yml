@@ -6,6 +6,8 @@
 #   4. the start-up test (tools/native-app/data-proof.mjs start): opens, survives being stopped, killed mid-use, updated
 #      and a phone restart, and keeps every made-up record
 # Runs when a branch other than main changes the app, and never touches main or the public site.
+# Two machines at once since 31 Dec, each with its own build of the same commit: the long Thursday on one, everything else on
+# the other. Every check still runs; the answer comes in about 1 hour 20 instead of 2 hours 10.
 # THE REPO IS PUBLIC: anyone can read these logs and files. So: no secrets, a key made here and thrown away with the
 # machine, made-up data only, and the app itself is not uploaded.
 name: Phone build
@@ -40,6 +42,11 @@ jobs:
   phone-build:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    strategy:
+      # a fault on one machine says nothing about the other's checks
+      fail-fast: false
+      matrix:
+        part: [thursday, the-rest]
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
@@ -95,6 +102,8 @@ jobs:
           rm -rf "$AVEN_BUILD_DIR" "$AVEN_KEY_DIR"
           df -h / | tail -1
       - name: Start the emulator (Android 16)
+        env:
+          PART: ${{ matrix.part }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -117,15 +126,16 @@ jobs:
             > "$RUNNER_TEMP/phone-$((n + 1))-$1.log" 2>&1 &
           EOF
           # swangle, not swiftshader: opening the Coach (live blur) kills an emulator on swiftshader, five runs out of five (22 Dec)
-          bash "$RUNNER_TEMP/boot.sh" swangle
+          [ "$PART" = thursday ] || bash "$RUNNER_TEMP/boot.sh" swangle
       - name: Start-up test
+        if: matrix.part == 'the-rest'
         run: node tools/native-app/data-proof.mjs emulator-5554 start "$RUNNER_TEMP/aven-test.apk"
       # somebody new, with no key: every question of the Coach's first talk on the screen, with a picture of each
       - name: The Coach's first talk, as three friends
-        if: success() || failure()
+        if: matrix.part == 'the-rest' && (success() || failure())
         run: node tools/native-app/data-proof.mjs emulator-5554 friends "$RUNNER_TEMP/aven-test.apk"
       - name: Keep the pictures of the first talk
-        if: always()
+        if: always() && matrix.part == 'the-rest'
         uses: actions/upload-artifact@v4
         with:
           name: friends-results
@@ -137,13 +147,13 @@ jobs:
           if-no-files-found: ignore
       # a pretend watch app writes made-up numbers into the phone's real Health Connect (tools/native-app/fake-watch/)
       - name: The watch's numbers in, weight and food out
-        if: success() || failure()
+        if: matrix.part == 'the-rest' && (success() || failure())
         run: |
           node tools/native-app/fake-watch/build.mjs "$RUNNER_TEMP/fake-watch.apk"
           node tools/native-app/data-proof.mjs emulator-5554 watch "$RUNNER_TEMP/aven-test.apk" "$RUNNER_TEMP/fake-watch.apk"
       # up at once: what follows takes another half hour
       - name: Keep the watch's results
-        if: always()
+        if: always() && matrix.part == 'the-rest'
         uses: actions/upload-artifact@v4
         with:
           name: watch-results
@@ -154,14 +164,14 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Done from the lock screen (S1a)
-        if: success() || failure()
+        if: matrix.part == 'the-rest' && (success() || failure())
         run: |
           adb -s emulator-5554 uninstall dev.aven2.test || true
           adb -s emulator-5554 install "$RUNNER_TEMP/aven-test.apk"
           node tools/native-app/core-proof.mjs emulator-5554 s1a || { adb -s emulator-5554 logcat -b crash -d | tail -40; exit 1; }
       # The emulator itself can die (exit code 3). That says nothing about the app, so then the day starts again on a fresh one.
       - name: One ordinary Thursday, tapped through the real screens
-        if: success() || failure()
+        if: matrix.part == 'thursday'
         run: |
           for gpu in swangle lavapipe swangle; do
             echo "== the emulator's graphics: $gpu"
@@ -178,7 +188,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phone-build-results
+          name: phone-build-results-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/aven-proofs/build/*.json
             ${{ runner.temp }}/aven-proofs/core-proof-*.json

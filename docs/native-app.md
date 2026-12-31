@@ -476,8 +476,10 @@ page is opened once, and the Coach writes Home once with a made-up answer in Cla
 sent or paid): its page in Settings, the line, why it says it, a no and taking it back. A step that fails keeps a picture and the words that were on the screen, and the day goes on.
 
 **Use it on another branch:** merge `claude/project-thread-5ct3a3` into it (or cherry-pick), then push. The result shows
-on the commit as "phone-build". Pictures, the checks and the emulator's log are on the run's page for 7 days as
-`phone-build-results`; the app is not kept. Building the app takes about twenty minutes;
+on the commit as "phone-build", once per machine: since 31 Dec two of them build the same commit side by side, one for the long
+Thursday and one for the rest (start-up and updates over old data, the first talk, the watch, the lock screen). Nothing is left
+out; the answer should come in about 1 h 20 instead of 2 h 10. Pictures, the checks and the emulator's log are on the run's page for 7 days as
+`phone-build-results-thursday` and `phone-build-results-the-rest`; the app is not kept. Building the app takes about twenty minutes;
 after 45 the run stops, because the machine is then too slow for the checks to mean anything (b63db254, 30 Dec: 85 minutes, and
 the app was too slow to answer a tap). Start it again; it says nothing about the app.
 
