@@ -163,7 +163,10 @@ describe('your usual foods', () => {
 describe('typed with an amount', () => {
   it('looks for the food', () => {
     for (const q of ['200 g skyr', '200g skyr', 'skyr 200 g', '1,5 dl skyr', '2 skyr', '2 x skyr']) expect(withoutAmount(q)).toBe('skyr');
-    for (const q of ['7up', '1,5% milk', 'skyr 0,2%', '200 g', 'Whey 100']) expect(withoutAmount(q)).toBe(q);
+    for (const q of ['7up', '1,5% milk', 'skyr 0,2%', '200 g', 'Whey 100', 'glass noodles', 'cup noodles', 'slices', 'to go bar']) expect(withoutAmount(q)).toBe(q);
+    // OnePlus, 31 Dec: 'Add "slices pumpkin bread" as your own food'
+    for (const q of ['2 slices pumpkin bread', '2 slices of pumpkin bread', 'a slice of pumpkin bread', '1 small slice pumpkin bread', '2 skiver pumpkin bread']) expect(withoutAmount(q)).toBe('pumpkin bread');
+    for (const [q, food] of [['en skive rugbrød', 'rugbrød'], ['1 spsk olie', 'olie'], ['2 glas mælk', 'mælk'], ['2 glass noodles', 'glass noodles'], ['en stor skål havregrød', 'havregrød']]) expect(withoutAmount(q)).toBe(food);
     expect(searchFoods(withoutAmount('200 g skyr'), { limit: 8 }).filter((h) => /\bgin\b|laks/i.test(h.food.name))).toEqual([]);
   });
   it('a food of this meal stands before one they have more of at others', () => {

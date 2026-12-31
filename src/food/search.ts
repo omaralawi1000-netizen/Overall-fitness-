@@ -209,8 +209,10 @@ export interface SearchOptions {
 }
 
 const AMOUNT = String.raw`\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|kg|ml|cl|dl|l|stk|x)`, FIRST = new RegExp(`^(?:${AMOUNT}|\\d+(?!\\s*(?:g|kg|ml|cl|dl|l)$))\\s+(?=\\D)`, 'i'), LAST = new RegExp(`^(.*\\D)\\s+${AMOUNT}$`, 'i');
-/** What was typed without its amount: "200 g skyr", "2 eggs" and "skyr 200 g" look for the food. "7up", "1,5% milk" and a lone "200 g" stay. */
-export const withoutAmount = (q: string) => q.trim().replace(FIRST, '').replace(LAST, '$1').trim();
+/** "2 slices of", "en skive", "1 spsk": how much, in what he counts in. "2 glass noodles" is a food. */
+const COUNTED = /^(?:\d+(?:[.,]\d+)?|½|half an?|an?|one|two|three|four|en halv|et halvt|en|et|to|tre|fire)\s+(?:(?:big|large|small|store?|små|lille)\s+)?(?:slices?|skiver?|pieces?|stykker?|cups?|kop(?:per)?|glass(?:es)?(?!\s+noodles?)|glas|cans?|dåser?|bottles?|flasker?|bowls?|skåle?|plates?|tallerkene?r?|handfuls?|håndfulde?|scoops?|portions?|portioner|servings?|tbsp|tsp|(?:table|tea)spoons?|spsk|tsk|(?:spise|te)ske(?:er)?)\s+(?:(?:of|af)\s+)?(?=\S)/iu;
+/** What was typed without its amount: "200 g skyr", "2 eggs", "2 slices of bread" and "skyr 200 g" look for the food. "7up", "1,5% milk" and a lone "200 g" stay. */
+export const withoutAmount = (q: string) => q.trim().replace(COUNTED, '').replace(FIRST, '').replace(LAST, '$1').trim();
 /** "skyr 200 g" → "200 g skyr", for every part of a list that is said that way round, and "skyr, 200 g". The rest stays as it is. */
 export function amountFirst(text: string): string {
   const turn = (x: string) => x.replace(/^([^\d,]+?)\s+(\d+(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml|cl|dl|l|liter|litres?|liters?)$/iu, '$2 $3 $1');
