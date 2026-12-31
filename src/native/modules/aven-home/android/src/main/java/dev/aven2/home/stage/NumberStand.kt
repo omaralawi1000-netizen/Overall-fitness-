@@ -88,8 +88,9 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   }
   private fun endChange() { if (changing < 0) return; if (change.t == 1f) { val o = lay[changing]; lay[changing] = spare; spare = o }; changing = -1; change.at(0f) }
 
+  private fun edge(t: NumText?, end: Boolean) = if (t == null || t.g.isEmpty()) (if (end) 200f else 0f) else if (end) t.g.last().right else t.g[0].left
   private fun ink(i: Int, end: Boolean): Float {
-    fun f(t: NumText?) = if (t == null || t.g.isEmpty()) (if (end) 200f else 0f) else if (end) t.g.last().right else t.g[0].left
+    fun f(t: NumText?) = edge(t, end)
     val v = f(texts[lay[i]]); return if (changing == i) mix(v, f(texts[spare]), sm(0.2f, 0.8f, change.v)) else v
   }
   /** As far as its last digit is drawn, and a breath: what stands beside it stands as near to a 1 as to a 2. */
@@ -103,9 +104,9 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   }
   /** A long number, 1,947, is a little smaller, so it stays in the middle with its words beside it; so is one wider than the gap between the trunks. */
   private fun fit(i: Int) = way { fit(i, it.stand) }
-  private fun fit(i: Int, s: Place.Stand): Float { val w = ink(i, true) - ink(i, false); val most = if (s.wood) gap[1] - gap[0] - 4 else 0.56f * frame.w; return min(1f, min(max(most / w, if (s.wood) 0.70f else 0f), (frame.y(s.base) - frame.head - 14) / frame.cap)) }
-  /** How far down there is nothing of it yet where it stands big: the words may go so far, and never move it. */
-  fun head(i: Int): Float { val s = place.stand; return frame.y(s.base) - frame.cap * fit(i, s) - (if (s.lab > 0f) 47f else 10f) }
+  private fun fit(i: Int, s: Place.Stand, w: Float = ink(i, true) - ink(i, false)): Float { val most = if (s.wood) gap[1] - gap[0] - 4 else 0.56f * frame.w; return min(1f, min(max(most / w, if (s.wood) 0.70f else 0f), (frame.y(s.base) - frame.head - 14) / frame.cap)) }
+  /** How far down there is nothing of it yet where it stands big: the words may go so far, and never move it. While it changes: where the new one will stand, so a sentence is laid out once. */
+  fun head(i: Int): Float { val s = place.stand; val t = texts[if (changing == i && change.t == 1f) spare else lay[i]]; return frame.y(s.base) - frame.cap * fit(i, s, edge(t, true) - edge(t, false)) - (if (s.lab > 0f) 47f else 10f) }
   /** 1: its words stand on one line above it, where a cliff leaves no calm place beside it. */
   fun above(v: Float = small) = (1 - sm(0.1f, 0.9f, v)) * way(0.75f, 0.3f) { it.stand.lab }
   fun x(i: Int, k: Float = size, v: Float = small): Float {

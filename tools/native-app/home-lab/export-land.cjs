@@ -90,9 +90,19 @@ for (const p of T.PLACES) {
   const ink = H.INK[k].slice(); ink[0] = lightFrom[k]; p.ink = { from: ink[0], light: ink[1], dark: ink[2], boost: ink[3] };
   p.light = G[k];
 }
+// Every list is asked only for what is in it. Where no pane lies under a pixel its number is -1 (the pill on its own, with no widget in it): that read outside the list,
+// and what a chip gives there is its own affair. And a loop that skips (`continue`) over a list made NVIDIA's compiler say the same of the rings on the water
+// (C1068, the OnePlus's PC, 31 Dec): those go round without skipping, and the numbers of the past go upwards.
+const within = (s) => {
+  const all = (s, a, b, n) => { const k = s.match(a)?.length ?? 0; if (k !== n) throw new Error(`the sketch reads its lists another way now: ${a} is there ${k} times, not ${n}`); return s.replace(a, b); };
+  s = all(s, /\b(uH[bmt])\[gI\]/g, '$1[max(gI, 0)]', 12); s = all(s, /\b(uH[mt])\[k\]/g, '$1[max(k, 0)]', 4);
+  s = all(s, /int o = int\(uHn\.y\);/g, 'int o = clamp(int(uHn.y), 0, 19);', 3); s = all(s, /i < uFlN;/g, 'i < min(uFlN, 22);', 1);
+  s = all(s, /for \(int i = NL\(4\); i >= 0; i--\) \{/g, 'for (int j = 0; j < NL(5); j++) { int i = 4 - j;', 2);
+  return all(s, /if \(uRip\[i\]\.w < 0\.004\) continue;([\s\S]*?\bacc \+= [^;]*;)/g, 'if (uRip[i].w >= 0.004) {$1 }', 1);
+};
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'land.vert'), bare(vs));
-fs.writeFileSync(path.join(out, 'land.frag'), bare(land));
+fs.writeFileSync(path.join(out, 'land.frag'), bare(within(land)));
 fs.writeFileSync(path.join(out, 'places.json'), JSON.stringify({ places: T.PLACES, stars: T.BRIGHT, weather: T.WX, moments: T.MOM, wood: H.WOOD, inkLight: H.INKL, inkDark: H.INKD, sunSteps: EL, clouds: H.PAL }));
 const D = run(`${read('digits.js').replace('return { put,', 'return { CUT, STEPS, SHORT, LINE, LONG, put,')}; ({ cut: DIGITS.CUT, steps: DIGITS.STEPS, short: DIGITS.SHORT, line: DIGITS.LINE, long: DIGITS.LONG, words: DIGITS.WORDS })`);
 fs.writeFileSync(path.join(out, 'digits.json'), JSON.stringify(D));

@@ -46,17 +46,18 @@ class SmallPiece(private val screen: HomeScreen) : Piece() {
 
   // ---------- one picture ----------
   fun step() {
-    if (!g.up) { o = 0f; return }; val b = g.box; x = b[0]; y = b[1]; w = b[2]; h = b[3]; o = clamp(stage.glass.v) * g.seen; day = sm(0.3f, 0.7f, stage.day.v); flies = digits.same && g.p.v < 0.997f
-    shows(day, w, h, g.p.v, g.go.v, g.cross.v, g.shake.v, g.chose.v, g.pick.toFloat(), g.reels[0].pos, g.reels[1].pos, if (solid) 1f else 0f, if (g.fine) 1f else 0f, if (flies) 1f else 0f, (g.sum?.second ?: "").hashCode().toFloat())
+    if (!g.up) { o = 0f; return }; val b = g.box; x = b[0]; y = b[1]; w = b[2]; h = b[3]; o = clamp(stage.glass.v) * (if (g.given) g.holds else g.seen); day = sm(0.3f, 0.7f, stage.day.v); flies = digits.same && g.p.v < 0.997f
+    shows(day, w, h, g.p.v, g.go.v, g.cross.v, g.shake.v, g.chose.v, g.pick.toFloat(), g.reels[0].pos, g.reels[1].pos, if (solid) 1f else 0f, g.holds, if (g.fine) 1f else 0f, if (flies) 1f else 0f, (g.sum?.second ?: "").hashCode().toFloat())
   }
   override fun draw(pen: Pen) {
-    val t = g.told ?: return; val all = pen.all; val q = clamp(g.p.v); pen.day = day; pen.board.push(); if (solid) pen.box(0f, 0f, w, h, g.corner, Tone.GROUND); if (g.plus > 0f) plus(pen, q); pen.board.clip(0f, 0f, max(1f, w), max(1f, h), max(0.1f, g.corner)); val mid = wide / 2
+    val t = g.told ?: return; val all = pen.all; val q = clamp(g.p.v); pen.day = day; pen.board.push(); if (solid && !g.given) pen.box(0f, 0f, w, h, g.corner, Tone.GROUND); if (g.plus > 0f) plus(pen, q); pen.board.clip(0f, 0f, max(1f, w), max(1f, h), max(0.1f, g.corner)); val mid = wide / 2
     // out of a button or a day it comes as a whole, small first; out of the pill it is its own size from the start
     val scale = if (g.row) 1f else max(0.05f, w / wide); if (scale != 1f) pen.board.scale(scale); val foot = h / scale
     val r = if (g.row) was else null; val stays = if (g.kept) 0f else 1f; val same = stays == 1f && r?.main?.text == t.title   // the same word at both ends stays that word
     if (r != null) { val o = (1 - sm(0f, 0.17f, q)) * stays;   // the button's own words are away before the pop-up's come, and the other way round
       if (!same) pen.put(r.main, mix(22f, 18f, q), mix(13f, 15f, q), Tone.INK, o); r.rest?.let { pen.put(it, mix(22f, 18f, q), mix(34f, 40f, q), Tone.INK2, o) } }
-    val head = if (digits.same) sm(0.62f, 0.96f, g.p.v) * g.said else if (g.row) sm(0.19f, 0.46f, q) else g.said; if (same) { val n = kit.words(t.title, "head2"); val k = mix(r!!.main.style.size / n.style.size, 1f, q); pen.put(n, mix(22f, 18f, q), mix(13f, 15f, q) + n.style.line * (1 - k) / 2, Tone.INK, 1f, k) } else pen.put(kit.cut(t.title, "head2", wide - 76), 18f, 15f, Tone.INK, head); pen.put(kit.cut(t.sub, "small", wide - 76), 18f, 40f, Tone.INK2, head); pen.all = all * g.said   // the night's digits come down past it first
+    val head = if (digits.same) sm(0.62f, 0.96f, g.p.v) * g.said else if (g.row) sm(0.19f, 0.46f, q) else g.said; if (same) { val n = kit.words(t.title, "head2"); val k = mix(r!!.main.style.size / n.style.size, 1f, q); pen.put(n, mix(22f, 18f, q), mix(13f, 15f, q) + n.style.line * (1 - k) / 2, Tone.INK, 1f, k) } else if (g.holds > 0f) { pen.put(kit.cut(t.title, "head2", wide - 76), mix(22f, 18f, q), mix(12f, 15f, q), Tone.INK, max(head, g.holds)); pen.put(kit.cut(t.sub, "small", wide - 76), mix(22f, 18f, q), mix(34f, 40f, q), Tone.INK2, max(head, g.holds)) }
+    else pen.put(kit.cut(t.title, "head2", wide - 76), 18f, 15f, Tone.INK, head); if (g.holds <= 0f) pen.put(kit.cut(t.sub, "small", wide - 76), 18f, 40f, Tone.INK2, head); pen.all = all * g.said   // the night's digits come down past it first
     val cx = wide - 32; pen.box(cx - 17, 15f, 34f, 34f, 17f, Tone.INK, 0.10f + 0.12f * g.cross.v); cross.clear(); cross.move(cx - ARM, 32 - ARM); cross.line(cx + ARM, 32 + ARM); cross.move(cx + ARM, 32 - ARM); cross.line(cx - ARM, 32 + ARM); pen.line(cross, 1.575f, Tone.INK)
     // never behind Save while it is still low
     pen.board.push(); pen.board.clip(0f, 0f, wide, max(1f, foot - 66), 0.1f)
