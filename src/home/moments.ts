@@ -15,7 +15,7 @@ import { elapsedMs, forgotten, openDrafts } from '../engine/workout';
 import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextBare, nextUp } from './running';
-import { activityOf, afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, isToday, lunchThenDinner, mealFirst, NEAR_NIGHT, proteinMet, slotName, stillTime, turn, usualNight } from './say';
+import { afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, isToday, lunchThenDinner, mealFirst, NEAR_NIGHT, proteinMet, slotName, stillTime, turn, usualNight } from './say';
 import { LATE, waitsToday, cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
 import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
 
@@ -179,12 +179,6 @@ export function nightOf(d: Day): { bed: number; alarm?: number; asked?: number; 
   return { ...unseen, bed: bedOf(d), alarm, asked, ring, by: ring === undefined ? undefined : asleepBy(d, ring) };
 }
 
-/** When it was over, for which of them is the last: one that says so itself; a sport whose hours nobody knows was at its latest when it was written down. */
-const endedAt = (d: Day, s: Session) => {
-  if (s.workout || s.practice?.startAt !== undefined) return s.end;
-  const a = s.practice && activityOf(d, s.practice); return Math.min(s.end, a ? d.hourOf(a.createdAt) : s.end);
-};
-
 /** The alarm for the night to come: set, being set, or one tap from it; nothing when nobody knows when they get up. */
 export function alarmRow(d: Day): Pill | undefined {
   const { alarm, asked, ring, unseen } = nightOf(d), { L } = d;
@@ -226,7 +220,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   // the training the day is about: the one running, the one just finished, the next one, one that has passed, the last one done
   const running: Session | undefined = open && { name: open.name.trim() || L('Workout', 'Træning'), text: open.name, at: Math.min(d.real, d.hourOf(open.startedAt ?? open.at)), end: d.real + 0.5, timed: true, done: false };
   const over = (s: Session) => !s.done && !!s.item?.sport && d.real >= s.end;
-  const done = today.filter((s) => s.done).sort((a, b) => endedAt(d, a) - endedAt(d, b));
+  const done = today.filter((s) => s.done).sort((a, b) => a.end - b.end);
   const focus = running ?? done.filter((s) => d.real - s.end < 0.75).at(-1) ?? today.find((s) => !s.done && !over(s)) ?? today.find((s) => !s.done) ?? done.at(-1);
   const { spots, now } = timetable(d, focus, !!running);
   const at = (key: MomentKey) => spots.findIndex((s) => s.key === key), rel = (key: MomentKey) => Math.sign(at(key) - now);
@@ -393,6 +387,8 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     const s = focus;
     if (s?.done) {
       const pill = k < 0 ? sessionRow(d, s) : next(at('training')), min = s.workout?.minutes.value ?? s.practice?.minutes.value ?? undefined;
+      // another one is left today: said here, since its button may only come later
+      const more = k === 0 && waiting ? { then: [waiting.timed ? isToday(d, waiting) : L(`${cap(waiting.text)} is still to come today.`, `Du mangler stadig ${waiting.text} i dag.`)] } : {};
       if (s.workout) {
         const star = standout(d.t, s.workout.id), rec = star?.kind === 'record' ? star.record : undefined, extra = rec?.kind === 'kg' && d.t.info(rec.exerciseId).logType === 'bodyweightReps', lift = rec?.kind === 'kg' && !extra ? rec.exerciseId : undefined;
         // the number is the lift the words are about: "A new best today" stood over another one's (OnePlus, 27 Dec)
@@ -407,15 +403,15 @@ export function moments(d: Day): { list: Moment[]; now: number } {
         // the name once: the head may have said it already
         const named = head.includes(s.text) || head.includes(called), took = min ? named ? L(` It took ${lengthOf(d, min)}.`, ` Det tog ${lengthOf(d, min)}.`) : L(` ${called} took ${lengthOf(d, min)}.`, ` ${called} tog ${lengthOf(d, min)}.`) : '';
         const say = [head + took, head];
-        if (rec && count) return { n: num(d, rec.value), u: 'reps', l: liftLabel(d, d.t.info(rec.exerciseId)), say, pill };
+        if (rec && count) return { n: num(d, rec.value), u: 'reps', l: liftLabel(d, d.t.info(rec.exerciseId)), say, ...more, pill };
         if (top && x) {
           const history = (d.t.byLift.get(x.id) ?? []).filter((e) => e.workout.id !== s.workout!.id && e.sets.some((q) => q.kg)).reverse().map((e) => ({ kg: Math.max(...e.sets.map((q) => q.kg ?? 0)), day: e.workout.day }));
           const past = aimPast(d, { x, kg: top.kg!, kind: 'hold', past: history });
-          return { n: kilos(d, top.kg!), u: d.unit, l: liftLabel(d, x, top.reps), say, pill, opens: { lift: x.id, kg: top.kg!, reps: top.reps }, ...withPast(past) };
+          return { n: kilos(d, top.kg!), u: d.unit, l: liftLabel(d, x, top.reps), say, ...more, pill, opens: { lift: x.id, kg: top.kg!, reps: top.reps }, ...withPast(past) };
         }
-        return { ...(min ? { n: num(d, min), u: 'min', l: L('trained', 'trænet'), opens: 'week' as const } : { ...weekNumber(d) }), say, pill };
+        return { ...(min ? { n: num(d, min), u: 'min', l: L('trained', 'trænet'), opens: 'week' as const } : { ...weekNumber(d) }), say, ...more, pill };
       }
-      return { ...(min ? { n: min >= 60 ? span(min) : num(d, min), u: 'min', l: low(s.name), opens: 'week' as const } : { ...weekNumber(d) }), say: s.practice ? afterPractice(d, s) : [L(`That’s ${s.text} done for today.`, `${s.name} er klaret for i dag.`)], pill };
+      return { ...(min ? { n: min >= 60 ? span(min) : num(d, min), u: 'min', l: low(s.name), opens: 'week' as const } : { ...weekNumber(d) }), say: s.practice ? afterPractice(d, s) : [L(`That’s ${s.text} done for today.`, `${s.name} er klaret for i dag.`)], ...more, pill };
     }
     if (s?.item?.sport) {
       const row = sessionRow(d, s), usual = usualPractice(d.t, s.item.sport);

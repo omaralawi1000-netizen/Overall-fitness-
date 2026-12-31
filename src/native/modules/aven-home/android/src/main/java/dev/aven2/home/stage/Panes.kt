@@ -34,7 +34,7 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
   var liquid = true; private set
   /** The round button at the top that brings the other widgets, pressed. */
   val add = stage.springs.spring(0f, "press")
-  private val colour = look.size("tint"); private var s = 1f; private var page = 0f; private var thrown = 0f; private var raised = 0f; private var smallUp = 0f; private var barOn = 0f; private var dim = 0f
+  private val colour = look.size("tint"); private var s = 1f; private var page = 0f; private var thrown = 0f; private var raised = 0f; private var smallUp = 0f; private var noteUp = 0.35f; private var barOn = 0f; private var dim = 0f
   private val pill = FloatArray(4); private val pillM = FloatArray(4); private val barR = FloatArray(4); private val barA = FloatArray(4); private val bar = FloatArray(4); private val coach = FloatArray(4); private val lens = FloatArray(4)
   private val gone = FloatArray(4); private val one = FloatArray(1); private val made = FloatArray(6); private val t3 = FloatArray(3); private val t4 = FloatArray(4); private val b4 = FloatArray(4); private val f4 = FloatArray(4); private val c4 = FloatArray(4); private val other = FloatArray(3)
 
@@ -68,8 +68,8 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
       Widgets.WEIGH -> { page = clamp(w.weigh.p.v); put(over, b[0], b[1], b[2], b[3], corner, 1f, (w.weigh.cell?.press?.v ?: 0f) * (1 - page), 0f, w.weigh.cell); thrown = sm(0f, 0.35f, page) }
       Widgets.TRAY -> { page = clamp(w.cells.tray.v); put(over, b[0], b[1], b[2], b[3], mix(look.size(if (w.fromRow) "row" else "tray"), corner, page), 1f, 0f, 0f); thrown = sm(0f, 0.35f, page) }
     }
-    val m = w.small; smallDark = 0f; if (m.up && m.seen > 0f) { val q = clamp(m.p.v); put(small, m.box[0], m.box[1], m.box[2], m.box[3], m.corner, m.seen, 0f, 0f); smallUp = sm(0f, 0.35f, q); smallDark = q * mix(look.glass("dim"), look.glass("dimByDay"), stage.day.v) }
-    val u = w.note; if (u.up && u.scale > 0f) put(note, u.box[0], u.box[1], u.box[2], u.box[3], u.box[3] / 2, glass, 0f, 0f)
+    val m = w.small; smallDark = 0f; noteUp = 0.35f; if (m.up && m.given) noteUp = mix(0.35f, sm(0f, 0.35f, m.p.v), clamp(m.p.v / Small.EMPTY)); if (m.up && (m.seen > 0f || m.given)) { val q = clamp(m.p.v); if (!m.given) put(small, m.box[0], m.box[1], m.box[2], m.box[3], m.corner, m.seen, 0f, 0f); smallUp = sm(0f, 0.35f, q); smallDark = q * mix(look.glass("dim"), look.glass("dimByDay"), stage.day.v) }
+    val u = w.note; if (u.up && u.scale > 0f && u.glass > 0f) put(note, u.box[0], u.box[1], u.box[2], u.box[3], min(Note.HIGH, u.box[3]) / 2, glass * u.glass, 0f, 0f)
     val y = f.top + 36 - stage.up; if (y > -60) { val o = clamp(stage.words.v) * w.free(y, 48f); val y1 = o * stage.heading * (1 - sm(0f, 0.6f, e)); val a1 = if (w.onTop == Widgets.TRAY) 0f else o * sm(0.1f, 0.9f, e) * w.more; val z = 1.6f * max(w.you.v, add.v); if (max(y1, a1) > 0.004f) put(list, f.w - 62 + z, y + z, 48 - 2 * z, 48 - 2 * z, 24 - z, max(y1, a1), max(w.you.v, add.v), 0f) }
     // the pill they come out of
     val part = w.part.v; val top = stage.listTop; val foot = mix(f.foot, f.h + 40, max(sm(1f, 1.2f, up), sm(0f, 0.5f, part))); val g = pillPress * 2; liquid = part < 0.999f
@@ -102,7 +102,7 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
   private fun heap(t: Told, p: Heap, n: Int, tints: Boolean) { t.set("uB", p.box); t.set("uM", p.form); if (tints) t.set("uT", p.tint); t.set("uN", one(n.toFloat())) }
   /** What the list and the bar throw; then what lies on them: it stands higher the further it comes, until it is the whole screen. */
   fun shade(t: Told, sheet: Sheet) { light(t, sheet, dim); heap(t, list, list.n, false); t.set("uPill", pill); t.set("uPillM", pillM); t.set("uBar", bar); t.set("uCoach", coach); t.set("uBarR", barR); t.set("uBarA", barA); throwing(t, 0f) }
-  fun shadeOf(p: Heap, t: Told, sheet: Sheet) { light(t, sheet, 0f); heap(t, p, 1, false); t.set("uPill", gone); t.set("uPillM", gone); t.set("uBar", bar); t.set("uCoach", coach); t.set("uBarR", barR); t.set("uBarA", gone); throwing(t, if (p === hand) raised else if (p === small) smallUp else if (p === note) 0.35f else thrown) }
+  fun shadeOf(p: Heap, t: Told, sheet: Sheet) { light(t, sheet, 0f); heap(t, p, 1, false); t.set("uPill", gone); t.set("uPillM", gone); t.set("uBar", bar); t.set("uCoach", coach); t.set("uBarR", barR); t.set("uBarA", gone); throwing(t, if (p === hand) raised else if (p === small) smallUp else if (p === note) noteUp else thrown) }
   private fun throwing(t: Told, e: Float) { t3[0] = mix(look.glass("shadow"), look.glass("shadowLifted"), e); t3[1] = mix(look.glass("shadowDown"), look.glass("shadowDownLifted"), e) * s; t3[2] = mix(look.glass("shadowWide"), look.glass("shadowWideLifted"), e) * s; t.set("uThrow", t3) }
   fun many(t: Told, sheet: Sheet) { light(t, sheet, dim); heap(t, list, listN, true); t.set("uPill", pill); t.set("uPillM", pillM) }
   /** One of them by itself. kind: 0 a widget in the list, 1 the round button, 2 what lies over everything. */

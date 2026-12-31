@@ -164,7 +164,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
       val m = t.pill(cur); val run = t.run.takeIf { cur == t.now }; val room = f.w - 28 - 22 - (if (m.go != null) 103 else if (m.done) 52 else if (m.later != null) 74 else 22); fun more() = kit.cut(run?.more(wall) ?: m.more, "pill2", room)
       if (v.step("$version|$cur|${m.line}|${m.more}|$room", cur, may, dt, 0.03f) { Line(kit.cut(m.line, "pill", room), more()) }) { line = v.now; clock = ""; again() }
       if (run != null && v.about == cur && !v.going) more().let { if (it.text != clock) { clock = it.text; line = v.now?.let { l -> Line(l.main, it) }; again() } }
-      on = stage.words.v * sm(0.5f, 1f, stage.glass.v) * stage.pillOn * (1 - sm(0.045f, 0.14f, stage.list.v)) * widgets.free(f.pillY, 64f, 340f) * widgets.small.back; if (!v.going) day = stage.dayAt(106f)
+      on = stage.words.v * sm(0.5f, 1f, stage.glass.v) * stage.pillOn * (1 - sm(0.045f, 0.14f, stage.list.v)) * widgets.free(f.pillY, 64f, 340f) * widgets.small.back * widgets.note.clear; if (!v.going) day = stage.dayAt(106f)
       x = 36f + v.way(side(v.about)) * 0.6f; y = stage.listTop + 13 + v.off; o = v.seen * on; shows(day, room)
     }
     override fun draw(pen: Pen) { pen.day = day; val l = line ?: return; pen.put(l.main, 0f, 0f, Tone.INK); pen.put(l.rest!!, 0f, 21f, Tone.INK2) }

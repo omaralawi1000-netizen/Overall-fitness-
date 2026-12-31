@@ -1,6 +1,7 @@
 package dev.aven2.home.ui
 
 import dev.aven2.home.land.clamp
+import dev.aven2.home.land.mix
 import dev.aven2.home.land.sm
 import dev.aven2.home.stage.Note
 import dev.aven2.home.stage.NoteTold
@@ -24,7 +25,7 @@ class NotePiece(private val screen: HomeScreen) : Piece() {
   }
   override fun draw(pen: Pen) {
     val s = v.now ?: return; val mid = Note.HIGH / 2; pen.day = day; pen.board.push(); if (solid) pen.box(0f, 0f, w, Note.HIGH, mid, Tone.GROUND); pen.board.clip(0f, 0f, w, Note.HIGH, mid)
-    if (s.tick) { pen.dot(mid, mid, 18f, Tone.DONE); pen.icon(kit.icon("check"), mid - 10, mid - 10, 20f, Tone.ON_DONE, 1f, 2.4f) }
+    if (s.tick) { val a = if (n.whole) words else 1f; val z = mix(0.6f, 1f, a); pen.into(mid * (1 - z), mid * (1 - z), z) { pen.dot(mid, mid, 18f, Tone.DONE, a); pen.icon(kit.icon("check"), mid - 10, mid - 10, 20f, Tone.ON_DONE, a, 2.4f) } }
     val x = if (s.tick) TICKED else PLAIN; pen.put(s.title, x, (if (sub == null) 22f else 13f) + v.off, Tone.INK, words); sub?.let { pen.put(it, x, 33 + v.off, Tone.INK2, words) }
     s.button?.let { b -> val z = 1 - 0.045f * n.press.v; pen.into(w - 8 - Note.BUTTON + Note.BUTTON * (1 - z) / 2, 8 + 24 * (1 - z), z) { pen.box(0f, 0f, Note.BUTTON, 48f, 24f, Tone.FROST, button); pen.put(b, (Note.BUTTON - b.w) / 2, 0f, Tone.INK, button) } }
     pen.board.pop()

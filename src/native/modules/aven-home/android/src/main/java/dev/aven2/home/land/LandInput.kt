@@ -33,6 +33,7 @@ class LandInput {
   var place = 0
   /** On the way to another place: which, and how far (0 to 1). */
   var flyTo = -1; var flyQ = 0f; var flyMore = 0f
+  var sunTop = 90f          // the sun stands no higher than this, whatever the hour (HomeStage.sunTop)
   var sceneMs = 0.0; var lat = 56.2f; var lon = 10.2f
   var cloudSpeed = 1f       // more than 1 while the day runs by under the finger
   var calm = false          // he wants no movement on his phone
@@ -51,7 +52,7 @@ class LandInput {
     for (i in all.indices) System.arraycopy(o.all[i].v, 0, all[i].v, 0, all[i].v.size)
     System.arraycopy(o.strips, 0, strips, 0, strips.size); stripN = o.stripN; stripCut = o.stripCut
     for (i in layers.indices) layers[i] = o.layers[i]
-    past = o.past; place = o.place; flyTo = o.flyTo; flyQ = o.flyQ; flyMore = o.flyMore; sceneMs = o.sceneMs; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; calm = o.calm; moving = o.moving; awake = o.awake; glassOnly = o.glassOnly; echo = o.echo; System.arraycopy(o.holes, 0, holes, 0, holes.size); holeN = o.holeN; hidden = o.hidden; stirred = o.stirred; detail = o.detail
+    past = o.past; place = o.place; flyTo = o.flyTo; flyQ = o.flyQ; flyMore = o.flyMore; sceneMs = o.sceneMs; sunTop = o.sunTop; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; calm = o.calm; moving = o.moving; awake = o.awake; glassOnly = o.glassOnly; echo = o.echo; System.arraycopy(o.holes, 0, holes, 0, holes.size); holeN = o.holeN; hidden = o.hidden; stirred = o.stirred; detail = o.detail
   }
   /** Would the land look the same with this one? (Not asked: the time of day, and where glass lies over it.) */
   fun same(o: LandInput): Boolean {

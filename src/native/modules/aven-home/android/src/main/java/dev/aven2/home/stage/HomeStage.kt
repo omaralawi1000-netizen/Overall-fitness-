@@ -202,6 +202,12 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   private fun light(h: Double): Boolean = sunAt(h) >= place.inkFrom
   // when the evening comes while Home is open, words and glass turn together, and never under a finger or while something moves
   private fun nowBright(): Boolean { if (keptPlace !== place || (how == 0 && list.still && track.pos.still)) { keptPlace = place; keptOn = light(plan.hours[plan.now]) }; return keptOn }
+  /**
+   * In a dark room no way through the day flashes: when it is dark outside and the light runs by itself from one hour to another (wrestling at half past six,
+   * saved before breakfast), the sun comes no higher on its way than where it sets out or where it is going, or than a dim dusk, in which one night's stars can give way to another's (OnePlus, 31 Dec).
+   */
+  var sunTop = 90f; private set
+  private fun dusk(dt: Float) { val runs = !track.dragging && round == null && !light.lite.still && !nowBright(); sunTop = if (runs) max(max(elev, sunAt(plan.hours[track.target])), DUSK) else min(90f, sunTop + 60 * dt) }
   private fun brightAt(i: Int) = if (i == plan.now) nowBright() else light(plan.hours[i])
 
   /** now: ms on the screen's clock; wall: the real time. */
@@ -212,7 +218,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
     light.bias(Triple(place.prefix, plan.now, plan.base), plan.hours) { light(it) }
     val g = light.at(track.pos.v, track, plan.hours); val l = light.lite
     if (round != null) round(dt) else if (l.still && abs(g - l.v) < 0.01f) l.at(g) else { l.t = g; l.still = false; l.resp = if (track.dragging) 0.16f else if (track.hop != null || hastens) 0.5f else 0.42f; l.cap = if (track.dragging || hastens) 10f else if (track.hop != null) 8f else 6f; l.step(dt) }; if (l.still) hastens = false
-    val h = light.hour; rate = if (dt > 0 && !lastHour.isNaN()) ((h - lastHour) / dt).toFloat() else 0f; lastHour = h; elev = sunAt(h); val th = place.inkFrom
+    val h = light.hour; rate = if (dt > 0 && !lastHour.isNaN()) ((h - lastHour) / dt).toFloat() else 0f; lastHour = h; dusk(dt); elev = min(sunAt(h), sunTop); val th = place.inkFrom
     if (track.dragging) { if (abs(track.pos.v - track.slot(moment)) > 0.54f) moment = track.near } else moment = track.target   // under the finger the words belong to the nearest moment; let go, and they belong to the one it is on its way to
     if (l.still || !opened) bright = if (moment == plan.now) nowBright() else elev >= th else if (if (bright) elev < th - 0.25f else elev > th + 0.25f) bright = !bright
     val want = brightAt(moment); if (!opened) { day.at(if (want) 1f else 0f); opened = true } else if (want != (day.t > 0.5f) && (if (want) elev > th - 1 else elev < th + 1)) turn(want, if (track.target == plan.now && track.hop == null && track.pos.still) 1.1f else 0.34f)   // slower when it is the evening itself that comes
@@ -275,13 +281,13 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** Everything the land needs for this picture. s: the surface's pixels for each point. */
   fun tell(o: LandInput, s: Float, now: Double) {
     val seen = number.under(up, through); number.tell(o, s, seen, shown, pull.v); before.tell(o, s, elev)
-    o.place = (flight?.from ?: place).index; o.flyTo = flight?.to?.index ?: -1; o.flyQ = flight?.q ?: 0f; o.flyMore = flight?.more ?: 0f; o.calm = calm; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
+    o.place = (flight?.from ?: place).index; o.flyTo = flight?.to?.index ?: -1; o.flyQ = flight?.q ?: 0f; o.flyMore = flight?.more ?: 0f; o.calm = calm; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.sunTop = sunTop; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
     o.echo = echo; o.moving = moving; o.glassOnly = overOnly; o.stirred = stirred.toLong(); o.awake = mix(24f, 8f, clamp(list.v)); val r = o.rings; r.fill(0f)
     rings.forEachIndexed { i, q -> val g = max(0.0, (now - q.t) / 1000).toFloat(); r[i * 4] = q.x * s; r[i * 4 + 1] = (frame.h - q.y) * s; r[i * 4 + 2] = g; r[i * 4 + 3] = q.a * sm(0f, 0.10f, g) * exp(-0.95f * g) * (1 - sm(3f, 4.2f, g)) }
     guard.copyInto(o.guard)
   }
 
-  companion object { const val BAND = 44f; /** Untouched for so long, in ms, it goes back to now; longer while he reads what is on his widgets. And so long can that still be caught. */ private const val WAITS = 20000; private const val READS = 120000; private const val CATCH = 900; private const val DAY = 1; private const val LIST = 2; private const val PULL = 3; /** So far a finger pulls them all the way out. */ private const val PULLS = 104f; private val RINGS = floatArrayOf(1.1f, 0.8f, 0.6f); private val FIRST = floatArrayOf(0.5f, 0.2f, 0.4f, 0.05f, 0.05f, 0.05f)
+  companion object { const val BAND = 44f; private const val DUSK = -7f; /** Untouched for so long, in ms, it goes back to now; longer while he reads what is on his widgets. And so long can that still be caught. */ private const val WAITS = 20000; private const val READS = 120000; private const val CATCH = 900; private const val DAY = 1; private const val LIST = 2; private const val PULL = 3; /** So far a finger pulls them all the way out. */ private const val PULLS = 104f; private val RINGS = floatArrayOf(1.1f, 0.8f, 0.6f); private val FIRST = floatArrayOf(0.5f, 0.2f, 0.4f, 0.05f, 0.05f, 0.05f)
     // with the sun low the sky is neither dark nor light, so the words need more of it than at noon or at night
     private const val LOW_DARK = 1.55f; private const val LOW_LIGHT = 1.4f
     private val DARK_INK = floatArrayOf(0.6f, 0f, 0f); private val LIGHT_INK = floatArrayOf(0f, 0.55f, 0.16f) }
