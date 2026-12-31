@@ -57,6 +57,11 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   var hid = false; private set
   /** The earlier numbers' pictures are still being made, one with each picture of the land. */
   var waits = false; private set
+  /** Pictures are still on their way (the Milky Way, the stars, the clouds): it must not go to sleep before they are in, or they are missing until he touches it. */
+  val brings get() = load.brings
+  private var laid = 0; private var seen = 0.0
+  /** He sees it from now on: it lives for a while, as after a touch. */
+  fun seen(now: Double) { seen = now }
   /** A movement of the glass has only just begun, and the land was at rest: the place stays as it was a moment longer, so the start of the movement has the chip to itself, and then wakes softly. */
   var holds = false
   /** The first whole picture has been drawn. */
@@ -155,14 +160,14 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     live(dt, now, input); light(dt, input); place(t)
     if (f != null) { flew = true; lamp(from.place, from.aspect, sunA); lamp(f.to, to?.aspect ?: LAND_ASPECT, sunB); if (f.tell(u, look, w, h, input.mir[0] / h, sun.el, sunA, sunB)) { gl.activeTexture(BANKS); gl.bindTexture(Gl.TEX_ARRAY, banks) } } else if (flew) { flew = false; Flight.none(u); rest = now }
     draw(t, pr, input, target, f, old)
-    shown = t.place.index; if (!drew) { drew = true; tidy() }
+    shown = t.place.index; laid = load.laid; if (!drew) { seen = now; drew = true; tidy() }
     if (rest > 0 && now - rest > 1200 && !input.moving) { rest = 0.0; if (next == shown) { next = -1; all = false; nextReady = false }; tidy() }   // arrived: the place he came from is let go
     return true
   }
 
-  /** The land lives for a while after a touch, then it slows to a stop: 24 s awake and 9 s to come to rest, less where little of it is seen, and at once under a page that covers it. */
+  /** The land lives for a while after a touch, or since he sees it, then it slows to a stop: 24 s awake and 9 s to come to rest, less where little of it is seen, and at once under a page that covers it. */
   private fun live(dt: Float, now: Double, input: LandInput) {
-    val since = now - input.stirred; val goal = if (holds || input.hidden) 0f else if (input.moving) 1f else 1 - sm(1000 * input.awake, 1375 * input.awake, since.toFloat())
+    val since = now - max(input.stirred.toDouble(), seen); val goal = if (holds || input.hidden) 0f else if (input.moving) 1f else 1 - sm(1000 * input.awake, 1375 * input.awake, since.toFloat())
     pace += clamp(goal - pace, -dt / 0.6f, dt / 0.9f); clock += dt * pace
     if (!tiltX.isNaN()) { val v = tilt; if (v[5] == 0f) { v[2] = tiltX; v[3] = tiltY; v[5] = 1f }
       val a = 1 - exp(-dt / 8); val b = 1 - exp(-dt / 0.3f); v[2] += (tiltX - v[2]) * a; v[3] += (tiltY - v[3]) * a
@@ -270,7 +275,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val pastUnit = pastUnit(p); val past = input.past.isNotEmpty() && number.past(input.past, pastUnit); waits = input.past.isNotEmpty() && !past; if (!past) { u.f("uPsq", 0f, 0f, 0f, 0f); gl.activeTexture(pastUnit); gl.bindTexture(Gl.TEX_ARRAY, noPast) }
     number.draw(u, input, w, px); gl.bindVertexArray(0)
     bind(6, "uNumL", number.tex); u.i("uPstT", pastUnit)
-    again = still == null && f == null && s.n > 1 && input.glassOnly && (holds || sceneTurn); sceneTurn = !again   // its last picture once more, under glass that has moved on
+    again = still == null && f == null && s.n > 1 && input.glassOnly && (holds || sceneTurn) && laid == load.laid; sceneTurn = !again   // its last picture once more, under glass that has moved on
     repeat(if (again) 0 else if (s.n == 0 || still != null) 2 else 1) { inside(t, pr, s) }   // twice the first time, so its water mirrors this very picture
     u.f("uRes", w.toFloat(), h.toFloat()); u.f("uNumLo", 0f); gl.viewport(0, 0, w, h)
     if (past) number.past(input.past, 13) else { gl.activeTexture(13); gl.bindTexture(Gl.TEX_ARRAY, noPast) }; u.i("uPstT", 13)   // (unit 11 is the city's night photo here)

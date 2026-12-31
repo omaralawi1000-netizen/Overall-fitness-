@@ -1961,7 +1961,7 @@ acc += T * a * mix(lit(mix(uCs, uCl, t.r), uCg * gl * t.r * 0.8, 0.93), hz, 0.38
 return col * T + acc;
 }
 vec3 numOn(vec3 c, vec2 s, vec2 p, vec3 m, float n, float thru, vec2 su) {
-float a = n * m.r * thru * uSkyful;
+float a = n * mix(m.r, smoothstep(0.40, 1.0, m.r), uNL) * thru * uSkyful;
 if (a > 0.001) {
 vec3 sk = m.r < 0.98 ? textureLod(uScene, su + vec2(0.0, 6.0 / uRes.y), 0.0).rgb : c;
 float sd = length((p - sunPt()) * vec2(uImgAspect, 1.0)), vis = (1.0 - cover()) * (1.0 - uFog) * smoothstep(-0.03, 0.01, uSunEl);

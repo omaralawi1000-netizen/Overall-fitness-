@@ -3,6 +3,7 @@ package dev.aven2.home.land
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -26,14 +27,19 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
   enum class Kind { PHOTO, MASK, AXIS, NEAREST, LINEAR, SKY }
   private class Job(val name: String, val kind: Kind, val pic: Pic, val done: (Tex) -> Unit, val low: FloatArray?, val edge: FloatArray?, val fix: ((Pic) -> Unit)?) { var tex = 0; var y = 0 }
   private val arrived = ConcurrentLinkedQueue<() -> Unit>(); private val queue = ArrayDeque<Job>()
-  val idle get() = queue.isEmpty() && arrived.isEmpty()
+  private val asked = AtomicInteger()
+  /** Pictures that were asked for and don't lie on the chip yet. */
+  val brings get() = asked.get() > 0
+  /** Goes up with every picture that is laid down. */
+  var laid = 0; private set
+  private fun off(what: () -> Unit) { asked.decrementAndGet(); laid++; what() }
 
-  fun load(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, failed: () -> Unit = {}, done: (Tex) -> Unit) = worker.execute {
+  fun load(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, failed: () -> Unit = {}, done: (Tex) -> Unit) { asked.incrementAndGet(); worker.execute {
     try {
       val p = src.open(name).let { if (kind == Kind.AXIS) Noise.under(it) else it }; fix?.invoke(p); val low = if (kind == Kind.MASK) skyline(p) else null; val edge = if (kind == Kind.MASK) ridge(p) else null
       arrived.add { queue.addLast(Job(name, kind, p, done, low, edge, fix)) }
-    } catch (e: Exception) { arrived.add(failed) }
-  }
+    } catch (e: Exception) { arrived.add { off(failed) } }
+  } }
 
   /** room: how many bytes this frame may carry. */
   fun step(room0: Int) {
@@ -51,21 +57,21 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
         gl.texSubImage2D(Gl.TEX2D, 0, j.y, w, n, Gl.RGBA, Gl.UNSIGNED_BYTE, j.pic.rgba); j.y += n; room -= n * w * 4
         if (mip || j.y < h) continue
       } else if (mip) { gl.generateMipmap(Gl.TEX2D); room -= w * h }
-      queue.removeFirst(); j.pic.free(); j.done(Tex(j.tex, w, h, j.low, j.edge))
+      queue.removeFirst(); j.pic.free(); off { j.done(Tex(j.tex, w, h, j.low, j.edge)) }
     }
   }
 
   /** One picture of several strips below each other, each a layer, of which two channels count. Unpacked elsewhere, laid down a strip at a time. */
-  fun strips(name: String, high: Int, failed: () -> Unit, done: (Int) -> Unit) = worker.execute {
+  fun strips(name: String, high: Int, failed: () -> Unit, done: (Int) -> Unit) { asked.incrementAndGet(); worker.execute {
     try {
       val p = src.open(name); val n = p.h / high; val two = ByteBuffer.allocateDirect(p.w * p.h * 2); for (i in 0 until p.w * p.h) { two.put(p.rgba.get(i * 4)); two.put(p.rgba.get(i * 4 + 1)) }; val w = p.w; p.free(); var id = 0
       fun lay(k: Int) {
         gl.activeTexture(15); if (k == 0) { id = gl.genTexture(); gl.bindTexture(Gl.TEX_ARRAY, id); gl.texStorage3D(Gl.TEX_ARRAY, levels(w, high) - 2, Gl.RG8, w, high, n); params(Gl.TEX_ARRAY, Gl.LINEAR_MIPMAP_LINEAR, Gl.LINEAR, Gl.REPEAT, Gl.CLAMP) } else gl.bindTexture(Gl.TEX_ARRAY, id)
-        if (k == n) { gl.generateMipmap(Gl.TEX_ARRAY); done(id); return }; two.position(k * w * high * 2); gl.texSubImage3D(Gl.TEX_ARRAY, 0, 0, k, w, high, 1, Gl.RG, Gl.UNSIGNED_BYTE, two); later = { lay(k + 1) }
+        if (k == n) { gl.generateMipmap(Gl.TEX_ARRAY); off { done(id) }; return }; two.position(k * w * high * 2); gl.texSubImage3D(Gl.TEX_ARRAY, 0, 0, k, w, high, 1, Gl.RG, Gl.UNSIGNED_BYTE, two); later = { lay(k + 1) }
       }
       arrived.add { lay(0) }
-    } catch (e: Exception) { arrived.add(failed) }
-  }
+    } catch (e: Exception) { arrived.add { off(failed) } }
+  } }
   private var later: (() -> Unit)? = null
 
   fun place(p: Place, sky: (String, (Tex?) -> Unit) -> Unit, failed: () -> Unit, done: (PlaceTex) -> Unit) {

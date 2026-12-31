@@ -4,6 +4,7 @@
 Omar, on his Samsung: "there is not enough blur behind the widgets", "there's still the blob behind the buttons", "it's not seamless", "a lot of wasted space". Rules in `docs/native-app.md`, "Blur, edges and openings since his first verdict"; his words in `docs/taste-log.md`.
 - **Blur:** a stronger one was drawn and he said no (31 Dec): the drawing from before is the goal, his phone just didn't draw it. Found on the OnePlus: the glass read the sharp land instead of its softened copy. Home makes those copies itself now, and the OnePlus shows the drawing: fine detail 1.01, was 1.69, the drawing 0.95.
 - **No squares in the blur at night** (31 Dec, the OnePlus): its chip doesn't blend between dots, so Home does it by hand. 1.41 before, 0.30 now, a right drawing 0.28. The mountains are enlarged the same way.
+- **The Milky Way came on some starts only,** because the land slept a second after opening. Now it lives half a minute from when he sees it and waits for its pictures. Seen on a pretend phone; the OnePlus next, then in the build after the one with the squares' mend.
 - **At rest nothing stands behind the bar:** the next widgets wait below the screen and come up with the finger.
 - **No strip, no fade:** the page runs at full strength to every edge, softened only inside a floating button's own shape.
 - **Openings:** the big number opens without a box, the pill becomes its own pop-up and its button becomes Save.
