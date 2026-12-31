@@ -131,7 +131,7 @@ after the clock was set is right already and is left alone. Until that line is i
    tapped in the same second a rest ends would be refused as stale. `rest.alarm` and `rest.alerted` change no set, so
    they keep the revision (they still get a line number). Every other line raises it.
 2. **"Skip" means skip the rest** (`rest.skip`). Removing a set is an edit.
-3. **Undo walks back Done, set changes and edits**, one at a time. +30, Skip and Finish can't be undone from the
+3. **Undo walks back Done, set changes and edits**, one at a time. A Done keeps the rest it ended (`rest` in its undo entry, moved along by a pause, a restart and the clock), so Undo gives that back with a new alarm, or `settled` when its time is past. +30, Skip and Finish can't be undone from the
    workout (the time has passed); after Finish the engine's normal Undo works on history.
 4. **Alarm tickets are `<workoutId>#<revision>`.** Never reused, since revisions only go up and workout ids are unique.
 5. **The last set starts no rest.**

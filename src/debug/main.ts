@@ -99,7 +99,7 @@ function onWorkout(a: string, id?: string) {
     return act('set.tick', `Ticked ${exName(slot?.exerciseId ?? '')}: ${reps || '–'} × ${kg || '–'} kg`, tickSet({ session: s, set, now, restSec: slot?.restSec ?? 90,
       done: { ...(kg > 0 ? { kg } : {}), ...(reps > 0 ? { reps } : {}) } }));
   }
-  if (a === 'untick' && set) return act('set.untick', 'Unticked a set', untickSet(s, set));
+  if (a === 'untick' && set) return act('set.untick', 'Unticked a set', untickSet(e.allRecords(), s, set, now));
   if (a === 'addset' && id) { const slot = e.get<'slot'>(id)!; return act('set.add', 'Added a set', addSet({ slot, sets: setsOf(e.allRecords(), s.id).find((x) => x.slot.id === id)!.sets })); }
   if (a === 'pause') return act('session.pause', 'Paused', pauseSession(s, now));
   if (a === 'resume') return act('session.resume', 'Resumed', resumeSession(s, now));

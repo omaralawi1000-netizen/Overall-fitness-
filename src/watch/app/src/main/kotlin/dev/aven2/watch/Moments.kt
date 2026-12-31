@@ -47,4 +47,7 @@ object Moments {
         Nudge.steps(over, ends).firstOrNull { it.n == Nudge.AGAIN }?.let { at(Say.LATE, it.at) }
         return out.sortedBy { it.at }
     }
+
+    /** A rest that came back because a Done was undone, and ran out meanwhile: it shows as over, and only "well over" is still said. */
+    fun past(moments: List<Moment>, now: Double) = moments.filter { it.ends <= now && (it.say != Say.LATE || it.at <= now) }
 }

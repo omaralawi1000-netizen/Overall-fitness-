@@ -158,11 +158,30 @@ export function tickSet(o: { session: Session; set: WorkSet; done: Omit<SetDone,
   return ops;
 }
 
-/** Untick: the set is not done any more; a rest it started stops. */
-export function untickSet(session: Session, set: WorkSet): Op[] {
+/** Untick: the set is not done any more; a rest it started stops, and the one its tick ended counts on where it would have been by now. */
+export function untickSet(records: AnyRecord[], session: Session, set: WorkSet, now: number): Op[] {
   const ops: Op[] = [{ op: 'update', id: set.id, set: { done: null, ...(set.restAfter ? { restAfter: null } : {}) } }];
-  if (session.rest?.afterSetId === set.id) ops.push({ op: 'update', id: session.id, set: { rest: null } });
+  const back = lastDone(records, session.id)?.id === set.id ? restBack(records.filter((r) => r.id !== set.id), session, now) : undefined;
+  if (back || session.rest?.afterSetId === set.id) ops.push({ op: 'update', id: session.id, set: { rest: back ?? null } });
   return ops;
+}
+/** The rest that goes on once the Done that ended it is gone. None after Start or Skip, nor when it is so long ago that he was away. */
+function restBack(records: AnyRecord[], s: Session, now: number): Rest | undefined {
+  const last = s.state === 'active' || s.state === 'paused' ? openRest(records, s.id) : undefined;
+  if (!last) return undefined;
+  const startedAt = last.done!.at, totalSec = last.restAfter!.planSec, rested = restedMs(s, startedAt, now);
+  if (rested > REST_MAX_SEC * 1000) return undefined;
+  const left = totalSec * 1000 - rested;
+  return { startedAt, endsAt: now + left, totalSec, afterSetId: last.id, ...(s.state === 'paused' ? { pausedLeftMs: Math.max(0, left) } : {}) };
+}
+/** Time since a rest began, without the pauses in it. */
+function restedMs(s: Session, startedAt: number, now: number): number {
+  let paused = 0, since: number | undefined;
+  for (const e of s.events) {
+    if (e.type === 'pause') since = e.at;
+    else if (since !== undefined) { paused += Math.max(0, e.at - Math.max(since, startedAt)); since = undefined; }
+  }
+  return now - startedAt - paused - (since === undefined ? 0 : Math.max(0, now - Math.max(since, startedAt)));
 }
 
 export function skipSet(set: WorkSet): Op[] { return [{ op: 'update', id: set.id, set: { skipped: true, done: null } }]; }
@@ -198,15 +217,10 @@ export function restTaken(records: AnyRecord[], s: Session, now: number, started
   const last = !s.rest && !started ? openRest(records, s.id) : undefined;
   const rest = s.rest ?? (last && { startedAt: last.done!.at, totalSec: last.restAfter!.planSec, afterSetId: last.id });
   if (!rest || !records.some((r) => r.kind === 'set' && r.id === rest.afterSetId && !r.deleted && !!r.done)) return [];
-  let paused = 0, since: number | undefined;
-  for (const e of s.events) {
-    if (e.type === 'pause') since = e.at;
-    else if (since !== undefined) { paused += Math.max(0, e.at - Math.max(since, rest.startedAt)); since = undefined; }
-  }
-  if (since !== undefined) paused += Math.max(0, now - Math.max(since, rest.startedAt));
-  const sec = Math.round((now - rest.startedAt - paused) / 1000);
+  const sec = Math.round(restedMs(s, rest.startedAt, now) / 1000);
   if (sec < 0) return [];
-  if (sec > REST_MAX_SEC) return last ? [{ op: 'update', id: last.id, set: { restAfter: null } }] : [];
+  // one cut short by a tick that was taken back says nothing true any more
+  if (sec > REST_MAX_SEC) return records.some((r) => r.kind === 'set' && r.id === rest.afterSetId && !!r.restAfter) ? [{ op: 'update', id: rest.afterSetId!, set: { restAfter: null } }] : [];
   return [{ op: 'update', id: rest.afterSetId!, set: { restAfter: { sec, planSec: rest.totalSec, ...(started ? { started: true } : {}) } } }];
 }
 const lastDone = (records: AnyRecord[], sessionId: string) => records.reduce<WorkSet | undefined>((a, r) => (r.kind === 'set' && !r.deleted && r.sessionId === sessionId && r.done && !(a && a.done!.at >= r.done.at) ? r : a), undefined);

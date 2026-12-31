@@ -74,6 +74,9 @@ class LiveTest {
     private fun bar() = c.getSystemService(NotificationManager::class.java).activeNotifications.firstOrNull { it.id == Bar.ID }?.notification
     private fun words() = bar()?.let { OngoingActivity.recoverOngoingActivity(c)?.status?.getText(c, SystemClock.elapsedRealtime())?.toString() }
     private fun buzzes() = shadowOf(c.getSystemService(Vibrator::class.java)).pattern?.toList()
+    /** From here on: did it buzz? */
+    private fun hush() = c.getSystemService(Vibrator::class.java).vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 1), -1))
+    private fun quiet() = buzzes() == listOf(0L, 1L)
     private fun same() { val a = Rules.copy(phone.state!!); val b = Live.state(c)!!; a.remove("undo"); val x = Rules.copy(b); x.remove("undo"); assertEquals(sorted(a), sorted(x)) }
     private fun sorted(o: Any?): String = when (o) { is JSONObject -> o.keys().asSequence().toSortedSet().joinToString(",", "{", "}") { "$it:${sorted(o.get(it))}" }
         is org.json.JSONArray -> (0 until o.length()).joinToString(",", "[", "]") { sorted(o.get(it)) }; is Number -> o.toDouble().toString(); else -> o.toString() }
@@ -175,6 +178,34 @@ class LiveTest {
         assertTrue(act("undo.last"))
         assertEquals(emptyList<String>(), doneIds(phone.state)); same(); assertEquals("Row 1", words())
         assertFalse("nothing more to take back", act("undo.last"))
+    }
+
+    @Test fun `a wrong Done put back, here or on the phone, the earlier rest goes on and buzzes when it should`() {
+        for (onPhone in listOf(false, true)) {
+            set(); Live.prefs(c).edit().clear().commit()
+            phone.start(); tell(); done("s1"); val ends = Live.state(c)!!.getJSONObject("rest").getDouble("endsAtWall")
+            pass(20_000); done("s2"); pass(5_000)
+            hush()
+            if (onPhone) { phone.ask("undo.last"); tell() } else assertTrue(act("undo.last"))
+            assertEquals(listOf("s1"), doneIds(phone.state)); same()
+            assertEquals(ends, Live.state(c)!!.getJSONObject("rest").getDouble("endsAtWall"), 0.0); assertEquals("01:05", words())
+            pass(54_500); assertTrue(quiet())
+            pass(1_000); assertEquals(4, buzzes()!!.size)
+            pass(9_600); assertEquals(6, buzzes()!!.size)
+        }
+    }
+
+    @Test fun `put back once that rest had run out, it is over and quiet`() {
+        for (onPhone in listOf(false, true)) {
+            set(); Live.prefs(c).edit().clear().commit()
+            phone.start(); tell(); done("s1"); pass(80_000); done("s2"); pass(15_000)
+            hush()
+            if (onPhone) { phone.ask("undo.last"); tell() } else assertTrue(act("undo.last"))
+            same(); assertEquals("Row 2", words()); assertEquals("settled", phone.state!!.getJSONObject("rest").getString("phase"))
+            pass(40_000); assertTrue("nothing for a rest that is long over", quiet())
+            // the next one is said as always
+            done("s2"); pass(80_500); assertEquals(4, buzzes()!!.size)
+        }
     }
 
     @Test fun `two at ten seconds, three at go, stronger once, four when he is well over`() {

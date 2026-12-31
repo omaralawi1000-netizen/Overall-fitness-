@@ -93,7 +93,7 @@ describe('workout states', () => {
   it('unticking a set stops the rest it started', async () => {
     const w = await workout();
     await w.tick(0);
-    await w.e.commit({ type: 's', label: 'untick', ops: untickSet(w.s(), w.set(0)) });
+    await w.e.commit({ type: 's', label: 'untick', ops: untickSet(w.e.allRecords(), w.s(), w.set(0), w.c.now()) });
     expect(w.s().rest).toBeUndefined();
     expect(w.set(0).done).toBeUndefined();
   });

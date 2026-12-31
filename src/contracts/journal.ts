@@ -67,7 +67,8 @@ export interface CoreRest {
 
 /** Kept by the undo stack so `undo.last` can put things back exactly. */
 type UndoEntry =
-  | { seq: number; command: 'set.done'; setId: string; out?: true }
+  /** `rest`: the one that Done ended. It counts on in here, so taking the Done back finds it where it would have been */
+  | { seq: number; command: 'set.done'; setId: string; out?: true; rest?: CoreRest }
   | { seq: number; command: 'set.adjust'; setId: string; was: Numbers }
   | { seq: number; command: 'workout.edit'; was: CoreSet[] };
 
@@ -277,7 +278,10 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
       const left = Math.min(most, paused ? given.leftMs ?? 0 : given.endsAtWall - atWall);
       const { afterSetId, totalSec } = given;
       const was = held?.rest?.afterSetId === afterSetId ? held.rest : undefined;
-      const heard = !!was && was.phase !== 'running' && !(was.phase === 'paused' && was.leftMs! > 0);
+      // its set was done here already, and another rest or none has come since: a Done was taken back in Aven, which he was looking
+      // at. One that ran out meanwhile is shown as over, without a sound
+      const back = !was && held?.sets.some((x) => x.id === afterSetId && x.done);
+      const heard = back || (!!was && was.phase !== 'running' && !(was.phase === 'paused' && was.leftMs! > 0));
       rest = { afterSetId, totalSec, endsAtMono: atMono + left, endsAtWall: atWall + left, ticket: ticketFor(workoutId, seq),
         ...(paused ? { phase: 'paused' as const, leftMs: left } : { phase: left > 0 || (!heard && -left <= JUST_OVER_MS) ? 'running' as const : 'settled' as const }) };
     }
@@ -302,9 +306,14 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
       next.clockSetAt = next.seq;
       next.sets = moved(next.sets);
       next.undo = next.undo.map((u) => (u.command === 'workout.edit' ? { ...u, was: moved(u.was) } : u));
+      next.undo = keptRests(next.undo, (r) => ({ ...r, endsAtWall: r.endsAtWall + shiftMs }));
       if (next.rest) next.rest = { ...next.rest, endsAtWall: next.rest.endsAtWall + shiftMs };
       return accept(next, q, { shiftMs, sets: clone(next.sets), ...(next.paused ? { paused: true as const } : {}), ...(next.rest ? { rest: next.rest } : {}), ...armOf(next.rest) });
     }
+    next.undo = keptRests(next.undo, (r) => {
+      const left = Math.min(r.totalSec * 1000, r.endsAtWall - atWall);
+      return r.phase === 'paused' ? r : { ...r, endsAtMono: atMono + left, endsAtWall: atWall + left };
+    });
     // Restarted: time-since-boot began again, so the rest is timed once more from the ordinary clock, never longer than it
     // was. One that ended long ago is over and stays quiet.
     if (next.rest && next.rest.phase !== 'paused') {
@@ -340,6 +349,9 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
     return { rest: null, ...cancelOf(state.rest) };
   };
 
+  const still = (r: CoreRest): CoreRest => ({ ...r, phase: 'paused', leftMs: r.phase === 'running' ? Math.max(0, r.endsAtMono - atMono) : 0 });
+  const goOn = ({ leftMs = 0, ...r }: CoreRest): CoreRest => ({ ...r, endsAtMono: atMono + leftMs, endsAtWall: atWall + leftMs, phase: leftMs > 0 ? 'running' : 'settled' });
+
   switch (q.command) {
     case 'set.done': {
       const set = state.sets.find((x) => x.id === p.setId);
@@ -364,7 +376,8 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
         : null;
       base.rest = rest;
       delete base.paused;
-      base.undo = undone({ seq: base.seq, command: 'set.done', setId: set.id, ...(set.out ? { out: true as const } : {}) });
+      if (state.paused) base.undo = keptRests(base.undo, goOn);
+      base.undo = undone({ seq: base.seq, command: 'set.done', setId: set.id, ...(set.out ? { out: true as const } : {}), ...(state.rest ? { rest: state.paused ? goOn(state.rest) : { ...state.rest } } : {}) });
       return accept(base, q, { setId: set.id, exerciseId: set.exerciseId, logged: { ...done },
         ...(state.paused ? { resumed: true as const } : {}), rest, ...armOf(rest), ...cancelOf(state.rest) });
     }
@@ -403,16 +416,15 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
     case 'workout.pause': {
       if (state.paused) return { ok: false, refused: 'no_change' };
       base.paused = true;
-      if (state.rest) base.rest = { ...state.rest, phase: 'paused', leftMs: state.rest.phase === 'running' ? Math.max(0, state.rest.endsAtMono - atMono) : 0 };
+      if (state.rest) base.rest = still(state.rest);
+      base.undo = keptRests(base.undo, still);
       return accept(base, q, { rest: base.rest, ...cancelOf(state.rest) });
     }
     case 'workout.resume': {
       if (!state.paused) return { ok: false, refused: 'no_change' };
       delete base.paused;
-      if (state.rest) {
-        const { leftMs = 0, ...rest } = state.rest;
-        base.rest = { ...rest, endsAtMono: atMono + leftMs, endsAtWall: atWall + leftMs, ticket: ticketFor(workoutId, rev), phase: leftMs > 0 ? 'running' : 'settled' };
-      }
+      if (state.rest) base.rest = { ...goOn(state.rest), ticket: ticketFor(workoutId, rev) };
+      base.undo = keptRests(base.undo, goOn);
       return accept(base, q, { rest: base.rest, ...armOf(base.rest) });
     }
     case 'undo.last': {
@@ -425,6 +437,13 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
           const { done: _done, ...rest } = x;
           return last.out ? { ...rest, out: true as const } : rest;
         });
+        // the rest that Done had ended counts on where it would have been by now. Over meanwhile: over, and no buzz for it
+        const was = last.rest, own = !state.rest || state.rest.afterSetId === last.setId;
+        if (was && own && base.sets.find((x) => x.id === was.afterSetId)?.done) {
+          const back: CoreRest = { ...was, ticket: ticketFor(workoutId, rev), phase: was.phase === 'running' && was.endsAtMono <= atMono ? 'settled' : was.phase === 'owed' ? 'settled' : was.phase };
+          base.rest = back;
+          return accept(base, q, { undoes: last.seq, undid: last.command, setId: last.setId, rest: back, ...armOf(back), ...cancelOf(state.rest) });
+        }
         return accept(base, q, { undoes: last.seq, undid: last.command, setId: last.setId, ...restAfter(base.sets) });
       }
       if (last.command === 'set.adjust') {
@@ -458,6 +477,8 @@ function numbersOf(p: Record<string, unknown>): Numbers {
   for (const k of NUMBER_KEYS) if (p[k] !== undefined) out[k] = p[k] as number;
   return out;
 }
+/** The rests kept for a Done taken back, moved as the workout's own is: with the clock, a restart, a pause. */
+const keptRests = (undo: UndoEntry[], move: (r: CoreRest) => CoreRest): UndoEntry[] => undo.map((u) => (u.command === 'set.done' && u.rest ? { ...u, rest: move(u.rest) } : u));
 /** Only a running rest has an alarm: the one to arm for it, and the one to cancel when it goes. */
 const armOf = (rest: CoreRest | null): Pick<Effect, 'arm'> => (rest?.phase === 'running' ? { arm: { ticket: rest.ticket, atMono: rest.endsAtMono, atWall: rest.endsAtWall } } : {});
 const cancelOf = (rest: CoreRest | null): Pick<Effect, 'cancel'> => (rest?.phase === 'running' ? { cancel: rest.ticket } : {});

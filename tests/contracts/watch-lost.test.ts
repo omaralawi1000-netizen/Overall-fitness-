@@ -56,7 +56,7 @@ async function day(seed: number, steps = 30) {
     } else if (k < 0.38) {
       const x = pick(done);
       if (!x) return;
-      say(`app unticks ${x.set.id}`); takeOut('unticked', (p) => p.workoutId === s.id && base(p.setId) === base(x.set.id) && p.exerciseId === x.slot.exerciseId); await app.do(untickSet(s, x.set));
+      say(`app unticks ${x.set.id}`); takeOut('unticked', (p) => p.workoutId === s.id && base(p.setId) === base(x.set.id) && p.exerciseId === x.slot.exerciseId); await app.do(untickSet(app.e.allRecords(), s, x.set, c.now()));
     } else if (k < 0.44) { const x = pick(open); if (x) { say(`app skips ${x.set.id}`); await app.do(skipSet(x.set)); } }
     else if (k < 0.5) { const g = pick(groups); if (g) { say(`app adds to ${g.slot.id}`); await app.do(addSet({ slot: g.slot, sets: all().filter((x): x is WorkSet => x.kind === 'set'), planned: { kg: 50, reps: 5 }, id: `e${++extra}` })); } }
     else if (k < 0.57) { const g = pick(groups); if (g) { say(`app swaps ${g.slot.id}`); await app.do(swapExercise({ session: s, records: all(), slot: g.slot, exerciseId: pick(['incline-bench-press', 'lat-pulldown', 'cable-row'])! })); } }

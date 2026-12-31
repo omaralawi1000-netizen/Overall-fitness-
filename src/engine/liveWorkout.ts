@@ -74,7 +74,7 @@ export function isBest(c: LogCtx, setId: string): boolean {
 /** Not done after all; the rest it started stops. */
 export function undoneSet(c: LogCtx, setId: string): Logged {
   const at = setIn(c, setId);
-  return at ? change(setId, 'set.untick', `Unticked a set of ${at.x.name}`, at.set.done ? W.untickSet(at.session, at.set) : []) : no('missing');
+  return at ? change(setId, 'set.untick', `Unticked a set of ${at.x.name}`, at.set.done ? W.untickSet(c.records, at.session, at.set, c.now) : []) : no('missing');
 }
 
 /** A number an exercise can do without, cleared, is none (0) in the plan, so last time's never comes back in its place: the
@@ -121,7 +121,7 @@ export function changeSet(c: LogCtx, setId: string, typed: Typed): Logged {
   const done = told(T.onlyFor(lt, { ...set.done, ...v, ...(v.kg !== undefined && v.kg !== set.done.kg ? { entered: undefined } : {}) }));
   if (T.canLog(lt, done)) return change(setId, 'set.edit', 'Changed a logged set', [...(deepEqual(done, set.done) ? [] : [{ op: 'update' as const, id: setId, set: { done } }]), ...goAlong(c, at, v)]);
   const { at: _at, rpe: _rpe, rir: _rir, entered: _entered, ...plan } = done;
-  return change(setId, 'set.untick', 'Cleared a logged set', [...W.untickSet(at.session, set), { op: 'update', id: setId, set: { planned: T.onlyFor(lt, { ...set.planned, ...plan, ...v }) } }]);
+  return change(setId, 'set.untick', 'Cleared a logged set', [...W.untickSet(c.records, at.session, set, c.now), { op: 'update', id: setId, set: { planned: T.onlyFor(lt, { ...set.planned, ...plan, ...v }) } }]);
 }
 
 /** The pad's own button, "Log set": Done with these numbers, or, when the set was logged on the lock screen meanwhile, that set with them. */

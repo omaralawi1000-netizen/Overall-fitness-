@@ -133,7 +133,7 @@ describe('the open workout on the phone\'s own part', () => {
     c.tick(5000);
     const steps: (() => Op[])[] = [
       () => adjustRest(app.s, -15, c.now()), () => adjustRest(app.s, 30, c.now()), () => pauseSession(app.s, c.now()), () => resumeSession(app.s, c.now()), () => skipRest(app.s),
-      () => skipSet(app.set('w1a2')), () => untickSet(app.s, app.set('w1a1')), () => addSet({ slot: app.e.get<'slot'>('w1b')!, sets: app.e.all('set'), planned: { durationSec: 30 }, id: 'extra' }),
+      () => skipSet(app.set('w1a2')), () => untickSet(app.e.allRecords(), app.s, app.set('w1a1'), c.now()), () => addSet({ slot: app.e.get<'slot'>('w1b')!, sets: app.e.all('set'), planned: { durationSec: 30 }, id: 'extra' }),
       () => swapExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1b')!, exerciseId: 'barbell-row' }), () => removeExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1a')! }),
     ];
     for (const s of steps) { await app.do(s()); c.tick(3000); app.agree(); }
@@ -200,8 +200,22 @@ describe('the open workout on the phone\'s own part', () => {
     }
   });
 
+  it('a wrong Done taken back, in the app or on the lock screen: the rest before it is back on both, and rings only if it still runs', async () => {
+    for (const [doneIn, undoneIn] of [['app', 'app'], ['lock', 'lock'], ['lock', 'app']]) for (const wait of [5_000, 110_000]) {
+      const { c, phone, app } = await both(), at = c.now(), why = `${doneIn} ${undoneIn} ${wait}`;
+      const done = async (id: string) => { const r = doneSet({ records: app.e.allRecords(), now: c.now(), tz: TZ }, id); if (r.ok) await app.do(r.action.ops); };
+      await done('w1a1'); c.tick(20_000);
+      if (doneIn === 'app') await done('w1a2'); else { phone.lockDone(); await app.live.sync(true); }
+      c.tick(wait);
+      if (undoneIn === 'app') await app.do(untickSet(app.e.allRecords(), app.s, app.set('w1a2'), c.now())); else { phone.lock('undo.last'); await app.live.sync(true); }
+      app.agree(); expect(doneIds(app), why).toEqual(['w1a1']);
+      expect(app.s.rest, why).toEqual({ startedAt: at, endsAt: at + 120_000, totalSec: 120, afterSetId: 'w1a1' });
+      expect(phone.core.state!.rest, why).toMatchObject({ afterSetId: 'w1a1', endsAtWall: at + 120_000, phase: wait > 100_000 ? 'settled' : 'running' });
+    }
+  });
+
   it('the same set ticked on the lock screen and in the app in one moment is one set, with what he typed in the app', async () => {
-    const { phone, app } = await both();
+    const { c, phone, app } = await both();
     phone.meanwhile = () => { expect(phone.lockDone()).toMatchObject({ id: 'w1a1', answer: { status: 'accepted' } }); };
     await app.tick('w1a1', { kg: 42.5, reps: 9 });
     app.agree();
@@ -209,20 +223,20 @@ describe('the open workout on the phone\'s own part', () => {
     expect(doneIds(app)).toEqual(['w1a1']);
     expect(coreNext(phone.core.state!.sets)!.id).toBe('w1a2');
     // and unticking it keeps it unticked
-    await app.do(untickSet(app.s, app.set('w1a1')));
+    await app.do(untickSet(app.e.allRecords(), app.s, app.set('w1a1'), c.now()));
     await app.restart();
     expect(doneIds(app)).toEqual([]);
     app.agree();
   });
 
   it('killed right after such a double tick was read, then unticked: reading it again does not tick it once more', async () => {
-    const { phone, app } = await both();
+    const { c, phone, app } = await both();
     phone.meanwhile = () => { phone.lockDone(); };
     phone.dies = { at: 'recorded', left: 0 };
     await app.tick('w1a1', { kg: 42.5, reps: 9 });
     expect(phone.lines.length).toBeGreaterThan(0);
     app.faults = [];
-    await app.e.run({ type: 't', label: 't', ops: untickSet(app.s, app.set('w1a1')) }).result;
+    await app.e.run({ type: 't', label: 't', ops: untickSet(app.e.allRecords(), app.s, app.set('w1a1'), c.now()) }).result;
     await app.restart();
     app.agree();
     expect(doneIds(app)).toEqual([]);
@@ -461,7 +475,7 @@ describe('the open workout on the phone\'s own part', () => {
     phone.core.state!.undo = [{ seq: 3, command: 'set.done', setId: 'w1a2' }]; // as if the hand-over kept what the watch can undo
     phone.lock('undo.last');
     c.tick(4000);
-    for (const ops of [() => untickSet(app.s, app.set('w1a2')), () => tickSet({ session: app.s, set: app.set('w1a2'), done: { kg: 85, reps: 5 }, now: c.now(), restSec: 120 })]) await app.e.run({ type: 't', label: 't', ops: ops() }).result;
+    for (const ops of [() => untickSet(app.e.allRecords(), app.s, app.set('w1a2'), c.now()), () => tickSet({ session: app.s, set: app.set('w1a2'), done: { kg: 85, reps: 5 }, now: c.now(), restSec: 120 })]) await app.e.run({ type: 't', label: 't', ops: ops() }).result;
     await app.live.sync(true);
     app.agree();
     expect(app.set('w1a2').done).toMatchObject({ kg: 85, reps: 5 });
@@ -762,7 +776,7 @@ describe('the open workout on the phone\'s own part', () => {
           case 4: if (phone.core.state?.rest) phone.lock(rnd(2) ? 'rest.skip' : 'rest.add', {}); break;
           case 5: await app.do(app.s.state === 'paused' ? resumeSession(app.s, c.now()) : pauseSession(app.s, c.now())); break;
           case 6: if (phone.core.state?.status === 'running') phone.lock(phone.core.state.paused ? 'workout.resume' : 'workout.pause'); break;
-          case 7: if (ticked.length && !phone.lines.length && !phone.meanwhile) { did.delete(ticked[0].id); await app.do(untickSet(app.s, ticked[0])); } break;
+          case 7: if (ticked.length && !phone.lines.length && !phone.meanwhile) { did.delete(ticked[0].id); await app.do(untickSet(app.e.allRecords(), app.s, ticked[0], c.now())); } break;
           case 8: await app.restart(); break;
           case 9: { const slot = setsOf(app.e.allRecords(), 'w1')[0].slot; await app.do(swapExercise({ session: app.s, records: app.e.allRecords(), slot, exerciseId: ['bench-press', 'dumbbell-bench-press', 'barbell-row'][rnd(3)], id: `swap${k}` })); break; }
           // set while the two agree: the taps after it, here and there, meet it first
