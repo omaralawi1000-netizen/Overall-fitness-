@@ -28,6 +28,20 @@ land = swap(land, ' * (3.0 / 255.0);', ' * GRIT;'); land = swap(land, '\nvoid ma
 // them ready (land/Noise.kt), under the one row of the axis picture so no further picture is needed, and takes four with one look. The same noise, cheaper.
 const NOISE = 'float vn(vec2 x) { vec2 i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); vec4 c = texelFetch(uAX, (ivec2(i) & 255) + ivec2(0, 1), 0); vec2 m = mix(c.xz, c.yw, f.x); return mix(m.x, m.y, f.y); }';
 land = swap(land, land.match(/float vn\(vec2 x\) \{[^}]*\}/)[0], NOISE);
+// Blending by hand: the OnePlus's chip gives the nearest dot where it was asked to blend four (squares in the glass, stairs on the mountains, 31 Dec; why is not known).
+// So the blur behind the glass and the enlarging of the land read single dots and mix them here. The same picture where a chip does blend.
+const BLEND = `#ifdef FROST
+vec4 blend(sampler2D s, vec2 uv, float l) { ivec2 z = textureSize(s, 0) - 1; vec2 p = uv * vec2(z + 1) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p)), a = clamp(i, ivec2(0), z), b = clamp(i + 1, ivec2(0), z); return mix(mix(texelFetch(s, a, 0), texelFetch(s, ivec2(b.x, a.y), 0), f.x), mix(texelFetch(s, ivec2(a.x, b.y), 0), texelFetch(s, b, 0), f.x), f.y); }
+#else
+#define blend textureLod
+#endif`;
+const BLUR = land.match(/vec3 blurS\(vec2 fc, float R\) \{[\s\S]*?\n\}/)[0];
+land = swap(land, BLUR, `${BLEND}\n${BLUR.replaceAll('textureLod(', 'blend(')}`);
+land = swap(land, `  vec2 t0 = (c - 1.0) / uPs, t3 = (c + 2.0) / uPs, t1 = (c + w2 / w12) / uPs;
+  vec4 m = textureLod(uScene, t1, 0.0), a = textureLod(uScene, vec2(t1.x, t0.y), 0.0), b = textureLod(uScene, vec2(t0.x, t1.y), 0.0), d = textureLod(uScene, vec2(t3.x, t1.y), 0.0), e = textureLod(uScene, vec2(t1.x, t3.y), 0.0);`,
+  `vec2 g = w2 / w12; ivec2 z = textureSize(uScene, 0) - 1, i = ivec2(floor(c)), p0 = clamp(i - 1, ivec2(0), z), p1 = clamp(i, ivec2(0), z), p2 = clamp(i + 1, ivec2(0), z), p3 = clamp(i + 2, ivec2(0), z);
+#define DOT(X, Y) texelFetch(uScene, ivec2(X.x, Y.y), 0)
+vec4 m = mix(mix(DOT(p1, p1), DOT(p2, p1), g.x), mix(DOT(p1, p2), DOT(p2, p2), g.x), g.y), a = mix(DOT(p1, p0), DOT(p2, p0), g.x), b = mix(DOT(p0, p1), DOT(p0, p2), g.y), d = mix(DOT(p3, p1), DOT(p3, p2), g.y), e = mix(DOT(p1, p3), DOT(p2, p3), g.x);`);
 if (land.split('texture(uAX,').length !== 4 || land.split(', 0.5))').length < 4) throw new Error('the sketch reads its axis another way now');
 land = land.replace(/(texture\(uAX, vec2\([^;]*?), 0\.5\)\)/g, '$1, 0.5 / 257.0))');
 

@@ -29,6 +29,10 @@ Two more, for finding out what costs the time:
 
       node tools/native-app/home-lab/measure.mjs <adb serial> <apk> <folder> P,T,B,B:yields=0+half=0
 
+One screen by hand, at a place and an hour: `adb shell am start -n dev.aven2.homelab/dev.aven2.homelab.LabActivity --es way B --es place bf --ef hour 22`.
+
+**Squares in the blur:** `python3 tools/native-app/home-lab/squares.py page.png` on a true screenshot (1080 x 2412) of Your week, opened. About 0.3 is right at 22:00 and 0.6 at noon; 0.9 and more is a chip that doesn't blend (the OnePlus, 31 Dec). Other places on the screen as `x,y,w,h`, without words in them.
+
 `-Pbeside=<name>` builds it under a name of its own (`dev.aven2.homelab.<name>`), to stand beside another one; `APP=<that name>` tells `measure.mjs`.
 
 What stands after a way switches off one of the things that make room for the finger (`Tries` in `phone/LandThread.kt`): `yields` the land lets the screen go first, `paced` the land at most 60 a second, `holes` nothing drawn where glass hides it, `half` the land's inside every other picture while only glass moves, `hold` for how long the land holds its last picture when a movement starts (in ms, 200); `frozen=1` stops the land altogether.

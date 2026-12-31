@@ -1899,11 +1899,16 @@ vec4 a = vec4(0.0); for (int i = 0; i < NL(20); i++) { if (float(i) >= uHn.x) br
 return a * (1.0 - 0.8 * smoothstep(uHe.x + 6.0 * uGx.y, uHe.x + 62.0 * uGx.y, s.y));
 }
 vec2 outR(vec2 p, vec4 g, float r) { vec2 v = p - g.xy, q = abs(v) - g.zw + r, e = vec2(v.x < 0.0 ? -1.0 : 1.0, v.y < 0.0 ? -1.0 : 1.0); return min(q.x, q.y) > 0.0 ? normalize(q) * e : q.x > q.y ? vec2(e.x, 0.0) : vec2(0.0, e.y); }
+#ifdef FROST
+vec4 blend(sampler2D s, vec2 uv, float l) { ivec2 z = textureSize(s, 0) - 1; vec2 p = uv * vec2(z + 1) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p)), a = clamp(i, ivec2(0), z), b = clamp(i + 1, ivec2(0), z); return mix(mix(texelFetch(s, a, 0), texelFetch(s, ivec2(b.x, a.y), 0), f.x), mix(texelFetch(s, ivec2(a.x, b.y), 0), texelFetch(s, b, 0), f.x), f.y); }
+#else
+#define blend textureLod
+#endif
 vec3 blurS(vec2 fc, float R) {
-float l = max(log2(R * 0.62) + uSkL, 0.0); vec3 s = textureLod(uScene, fc / uRes, l).rgb * 1.4; float w = 1.4;
+float l = max(log2(R * 0.62) + uSkL, 0.0); vec3 s = blend(uScene, fc / uRes, l).rgb * 1.4; float w = 1.4;
 for (int i = 0; i < NL(12); i++) { float fi = float(i) + 0.5, r = R * sqrt(fi / 10.0), t = fi * 2.39996; float k = exp(-1.2 * fi / 10.0);
-s += textureLod(uScene, clamp((fc + r * vec2(cos(t), sin(t))) / uRes, vec2(0.002), vec2(0.998)), l).rgb * k; w += k; }
-return uMelt > 0.001 ? mix(s / w, textureLod(uPrev, fc / uRes, l + 1.0).rgb, uMelt) : s / w;
+s += blend(uScene, clamp((fc + r * vec2(cos(t), sin(t))) / uRes, vec2(0.002), vec2(0.998)), l).rgb * k; w += k; }
+return uMelt > 0.001 ? mix(s / w, blend(uPrev, fc / uRes, l + 1.0).rgb, uMelt) : s / w;
 }
 float gD = 1e3; vec2 gN = vec2(0.0); float gIn = 0.0;
 uniform sampler2D uPos;
@@ -1913,8 +1918,9 @@ vec4 crisp(vec2 uv, float sh) {
 if (uSk > 0.97) return texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);
 vec2 sp = uv * uPs, c = floor(sp - 0.5) + 0.5, f = sp - c, f2 = f * f, f3 = f2 * f;
 vec2 w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w3 = 0.5 * f3 - 0.5 * f2, w2 = 1.0 - w0 - w1 - w3, w12 = w1 + w2;
-vec2 t0 = (c - 1.0) / uPs, t3 = (c + 2.0) / uPs, t1 = (c + w2 / w12) / uPs;
-vec4 m = textureLod(uScene, t1, 0.0), a = textureLod(uScene, vec2(t1.x, t0.y), 0.0), b = textureLod(uScene, vec2(t0.x, t1.y), 0.0), d = textureLod(uScene, vec2(t3.x, t1.y), 0.0), e = textureLod(uScene, vec2(t1.x, t3.y), 0.0);
+vec2 g = w2 / w12; ivec2 z = textureSize(uScene, 0) - 1, i = ivec2(floor(c)), p0 = clamp(i - 1, ivec2(0), z), p1 = clamp(i, ivec2(0), z), p2 = clamp(i + 1, ivec2(0), z), p3 = clamp(i + 2, ivec2(0), z);
+#define DOT(X, Y) texelFetch(uScene, ivec2(X.x, Y.y), 0)
+vec4 m = mix(mix(DOT(p1, p1), DOT(p2, p1), g.x), mix(DOT(p1, p2), DOT(p2, p2), g.x), g.y), a = mix(DOT(p1, p0), DOT(p2, p0), g.x), b = mix(DOT(p0, p1), DOT(p0, p2), g.y), d = mix(DOT(p3, p1), DOT(p3, p2), g.y), e = mix(DOT(p1, p3), DOT(p2, p3), g.x);
 float ka = w12.x * w0.y, kb = w0.x * w12.y, kd = w3.x * w12.y, ke = w12.x * w3.y, km = w12.x * w12.y;
 vec4 r = (m * km + a * ka + b * kb + d * kd + e * ke) / (km + ka + kb + kd + ke), lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e)));
 vec3 q = r.rgb + (r.rgb - 0.25 * (a + b + d + e).rgb) * sh;
