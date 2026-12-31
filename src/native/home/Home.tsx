@@ -115,15 +115,19 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   };
   const latest = useRef(send);
   latest.current = send;
+  /** something from a small pop-up is being saved: just asked for, or on the home already */
+  const writing = useRef<'asked' | 'shown'>(undefined);
   // when his records change, when he comes back to it, and as each minute begins: only while it can be seen
   useEffect(() => {
     if (!seen) return;
     look.current = { at: Date.now(), fresh: true, touched: false };
-    latest.current();
-    let t: ReturnType<typeof setTimeout>;
+    let t: ReturnType<typeof setTimeout>, after: ReturnType<typeof setTimeout> | undefined;
+    // it was shown at the tap already; now it is saved, and the line that says so goes before working the same day out again
+    if (writing.current === 'shown') after = setTimeout(() => latest.current(), 0); else latest.current();
+    if (writing.current === 'asked') writing.current = 'shown';
     const minute = () => { t = setTimeout(() => { latest.current(); minute(); }, 60_050 - (Date.now() % 60_000)); };
     minute();
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); clearTimeout(after); };
   }, [seen, data, lang]);
 
   // the Coach has thought, or was told no
@@ -200,8 +204,9 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   /** Something he wrote down in a small pop-up. */
   const wrote = (p: Pressed): Say => (id, text, act) => {
     const button = say('Undo', 'Fortryd');
-    if (!here.current) { toast(text, act, button, { key: id }); return; }
-    latest.current();   // the widget has it before the line says so
+    if (!here.current) { writing.current = undefined; toast(text, act, button, { key: id }); return; }
+    if (!writing.current) latest.current();   // the widget has it before the line says so
+    writing.current = undefined;
     put({ id, text, button, act }, stands.buttonMs, { press: p, title: text });
   };
   const tell = (title: string, { sub, act, button, done }: { sub?: string; act?: () => void; button?: string; done?: true } = {}) => {
@@ -259,8 +264,8 @@ function HomeOf({ isNew }: { isNew: boolean }) {
           asked.current = rings.getTime(); send(); confirmAlarm(before); }
         return;
       case 'clock': if (!showAlarms()) noClock(); return;
-      case 'night': sleptFor(p.day, p.minutes, p.from, wrote(p)); return;
-      case 'did': didIt(p.id, p.day, p.minutes, wrote(p)); return;
+      case 'night': writing.current = 'asked'; sleptFor(p.day, p.minutes, p.from, wrote(p)); return;
+      case 'did': writing.current = 'asked'; didIt(p.id, p.day, p.minutes, wrote(p)); return;
       case 'food': openFood(p.slot, p.day === dayKeyAt(now, data.tz, data.dayStart) ? undefined : p.day); return;
       case 'log': case 'resume': {
         const w = writes(p, e.allRecords(), clock());

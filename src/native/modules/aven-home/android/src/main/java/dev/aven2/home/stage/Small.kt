@@ -44,17 +44,19 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
   /** How much there is of its glass, and of what stands on it. */
   val seen get() = if (given) 0f else if (faint) sm(0.03f, 0.36f, p.v) else if (plus > 0f) sm(0f, 0.006f, p.v) else 1f; val said get() = if (row) sm(0.30f, 0.85f, p.v) else if (faint) sm(0.35f, 0.90f, p.v) else sm(0.12f, 0.70f, p.v)
   /** How much of the pill's own words is on the pill, while it is the pop-up: none, until it is back with something new to say. */
-  val back get() = if (!up || !row) 1f else if (saved) 1 - sm(0f, 0.17f, p.v) else 0f
+  val back get() = if (!up || !row) 1f else if (saved) (1 - sm(0f, 0.17f, p.v)) * (1 - holds) else 0f
   /** What he set is on its way: the old words don't come back. */
   val kept get() = saved
   /** Saved, and on its way back. */
   val leaves get() = up && saved
   /** The line that says so has taken its glass over, on the last bit of the way (Note.box): it goes on without. */
   var given = false; private set
-  /** From here on nothing stands on it any more, and it can. */
+  /** What he wrote down keeps its name on the glass until that line comes, so it is never an empty shape: 1 it stands there, 0 it is gone. */
+  var holds = 0f; private set
+  /** From here on only that name stands on it, and the line can come. */
   val empty get() = leaves && p.v < EMPTY
   fun give() { given = true }
-  /** So long, in seconds, it has stood empty in the pill's place, waiting for that line. */
+  /** So long, in seconds, it has stood in the pill's place, waiting for that line. */
   private var waited = 0f; private val waits get() = row && saved && !given && !on && waited < PATIENCE && told?.what?.startsWith("alarm") != true
   private val f get() = stage.frame
   private var turned = false; private var saved = false
@@ -66,7 +68,7 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
   val sum get() = sumAt(false)
   val fine get() = sumAt(true)?.first != ""
   /** Something of it moves that isn't a spring. */
-  val rolls get() = up && (waits || reels[0].rolls || reels[1].rolls)
+  val rolls get() = up && (waits || holds > 0f || reels[0].rolls || reels[1].rolls)
 
   /** One of its wheels so many lines further, without a finger. */
   fun turn(i: Int, by: Int) { if (!on || i !in told!!.wheels.indices) return; turned = true; reels[i].roll(reels[i].aim + by.toFloat(), 0f, 12f) }
@@ -90,12 +92,13 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
     if (!on) return; p.damp = 1f; p.to(0f, look.spring("smallOut")[0], min(p.vel, 0f) - v); if (!drop.still || drop.v != 0f) drop.to(0f); go.aim(0f); cross.aim(0f)
     if (faint && !saved) { val at = told!!.wheels[0].at; if (reels[0].aim != at || (!reels[0].rolls && reels[0].pos != at.toFloat())) reels[0].roll(at.toFloat(), 0f, 14f) }   // what he only looked at isn't set: the number goes back as it came
   }
-  fun shut() { p.at(0f); told = null; saved = false; given = false; waited = 0f; turned = false; zone = NOT; for (s in arrayOf(drop, go, cross, shake)) s.at(0f); for (r in reels) r.at(r.pos) }
+  fun shut() { p.at(0f); told = null; saved = false; given = false; waited = 0f; holds = 0f; turned = false; zone = NOT; for (s in arrayOf(drop, go, cross, shake)) s.at(0f); for (r in reels) r.at(r.pos) }
   fun back(): Boolean { if (!on) return false; close(); return true }
 
   fun step(dt: Float, now: Double) {
     if (told == null) return; for (i in told!!.wheels.indices) { reels[i].step(dt); val n = reels[i].near; if (n != ticks[i]) { ticks[i] = n; if (on && now - felt > 28) { felt = now; stage.feel(5) } } }
-    if (!on && p.v <= 0.0005f) { if (!waits) return shut(); waited += dt }; place()
+    holds = if (waits) 1f else max(0f, holds - dt / 0.06f)
+    if (!on && p.v <= 0.0005f) { if (!waits && holds <= 0f) return shut(); waited += dt }; place()
   }
   private fun place() {
     // it stands over what it came out of, out of the land in the middle; it never hangs past a side or below the bar
@@ -141,7 +144,7 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
 
   companion object {
     /** From one line of a wheel to the next; how high the wheels are, and where in that their middle is; the foot with Save. */
-    const val EMPTY = 0.12f; private const val PATIENCE = 0.9f; const val ROW = 38f; const val WHEELS = 150f; const val MIDDLE = 85f; const val SAVE = 66f
+    const val EMPTY = 0.35f; private const val PATIENCE = 0.9f; const val ROW = 38f; const val WHEELS = 150f; const val MIDDLE = 85f; const val SAVE = 66f
     private const val NOT = 0; private const val OUT = 1; private const val EDGE = 2; private const val DONE = 3; private const val ASIDE = 4; private const val CROSS = 5; private const val WHEEL = 10; private const val CHIP = 20
   }
 }
