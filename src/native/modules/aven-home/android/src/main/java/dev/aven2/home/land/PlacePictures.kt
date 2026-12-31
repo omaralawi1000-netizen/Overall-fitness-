@@ -13,7 +13,7 @@ class Pic(val w: Int, val h: Int, val rgba: ByteBuffer, val free: () -> Unit = {
 /** Where the pictures of the places are. Called away from the drawing. */
 fun interface PicSource { fun open(name: String): Pic }
 
-class Tex(val id: Int, val w: Int, val h: Int, val skyline: FloatArray? = null, /** The same, finely: its very edge (RIDGE columns). */ val ridge: FloatArray? = null)
+class Tex(val id: Int, val w: Int, val h: Int, val skyline: FloatArray? = null, /** The same, finely: its very edge (RIDGE columns); where the number stands in front of the water and behind the rocks, those rocks' (1: none there). */ val ridge: FloatArray? = null)
 
 /** The pictures of one place, on the chip. */
 class PlaceTex(val place: Place) {
@@ -34,9 +34,9 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
   var laid = 0; private set
   private fun off(what: () -> Unit) { asked.decrementAndGet(); laid++; what() }
 
-  fun load(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, failed: () -> Unit = {}, done: (Tex) -> Unit) { asked.incrementAndGet(); worker.execute {
+  fun load(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, failed: () -> Unit = {}, rocks: Boolean = false, done: (Tex) -> Unit) { asked.incrementAndGet(); worker.execute {
     try {
-      val p = src.open(name).let { if (kind == Kind.AXIS) Noise.under(it) else it }; fix?.invoke(p); val low = if (kind == Kind.MASK) skyline(p) else null; val edge = if (kind == Kind.MASK) ridge(p) else null
+      val p = src.open(name).let { if (kind == Kind.AXIS) Noise.under(it) else it }; fix?.invoke(p); val low = if (kind == Kind.MASK) skyline(p) else null; val edge = if (kind == Kind.MASK) ridge(p, rocks) else null
       arrived.add { queue.addLast(Job(name, kind, p, done, low, edge, fix)) }
     } catch (e: Exception) { arrived.add { off(failed) } }
   } }
@@ -77,7 +77,7 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
   fun place(p: Place, sky: (String, (Tex?) -> Unit) -> Unit, failed: () -> Unit, done: (PlaceTex) -> Unit) {
     val t = PlaceTex(p); var left = 8 + (if (p.nightPlate) 1 else 0) + (if (p.sky.isNotEmpty()) 1 else 0); var lost = false
     fun got() { if (--left == 0 && !lost) done(t) }
-    fun part(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, put: (Tex) -> Unit) = load("${p.prefix}_$name", kind, fix, { if (!lost) { lost = true; failed() } }) { put(it); got() }
+    fun part(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, put: (Tex) -> Unit) = load("${p.prefix}_$name", kind, fix, { if (!lost) { lost = true; failed() } }, p.stand.behind > 0) { put(it); got() }
     part("dawn.jpg", Kind.PHOTO) { t.dawn = it }; part("day.jpg", Kind.PHOTO) { t.day = it }; part("dusk.jpg", Kind.PHOTO) { t.dusk = it }
     part("depth.jpg", Kind.PHOTO, p.trunk?.let { { pic: Pic -> trunk(pic, it) } }) { t.depth = it }
     part("mask.png", Kind.MASK, p.solid?.let { { pic: Pic -> solid(pic, it) } }) { t.mask = it }
@@ -99,9 +99,10 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
       return out
     }
     const val RIDGE = 360
-    /** The first point of land from the top in each of so many columns, 0 to 1. */
-    private fun ridge(p: Pic) = FloatArray(RIDGE) { i ->
-      val x = (((i + 0.5f) / RIDGE) * p.w).toInt(); fun sky(y: Int) = (p.rgba.get((y * p.w + x) * 4).toInt() and 255) >= 128
+    /** The first point of land from the top in each of so many columns, 0 to 1. rocks: water isn't land. */
+    private fun ridge(p: Pic, rocks: Boolean) = FloatArray(RIDGE) { i ->
+      val x = (((i + 0.5f) / RIDGE) * p.w).toInt(); fun at(y: Int, c: Int) = p.rgba.get((y * p.w + x) * 4 + c).toInt() and 255
+      fun sky(y: Int) = at(y, 0) + (if (rocks) at(y, 1) else 0) >= 128
       var y = 0; while (y < p.h && sky(y)) y += 8; y = min(y, p.h - 1); while (y > 0 && !sky(y - 1)) y--; y.toFloat() / p.h
     }
     /** A near trunk whose upper half the depth picture put far away, so the mist lay over it like a pale patch. */

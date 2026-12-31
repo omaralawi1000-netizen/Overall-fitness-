@@ -73,15 +73,16 @@ class WeighPiece(private val screen: HomeScreen) : Piece() {
 
   /**
    * The line of the weeks before: the widget's own, on its way to its place in here, and back into the widget with the new weight on its end. Its end is the number
-   * he turns to, level with it. It goes past under the number, never through it, and always as one line in its own shape.
+   * he turns to, level with it. It goes past under the number, never through it, and always as one line in its own shape. On the small widget it stands on the
+   * number's other side: there is no way past it there, so the one in here goes, still beside the number, before the widget's own comes.
    */
   private fun weeks(pen: Pen, t: Trend.Stand, c: Float, k: Float, full: Float, xN: Float, xE: Float, yN: Float, tall: Float, end: Float, level: Float) {
-    val told = g.told ?: return; val ago = told.ago; val old = if (ago.last() == 0f) ago.size - 1 else ago.size; val n = old + 1; if (q.size != n * 2) q = FloatArray(n * 2); val v = g.level; val go = sm(0f, 0.82f, c); val o = 1 - sm(0f, 0.4f, k)
+    val told = g.told ?: return; val ago = told.ago; val old = if (ago.last() == 0f) ago.size - 1 else ago.size; val n = old + 1; if (q.size != n * 2) q = FloatArray(n * 2); val v = g.level; val by = t.line[0] > t.unitX; val go = if (by) sm(0.36f, 0.38f, c) else sm(0f, 0.82f, c); val o = (1 - sm(0f, 0.4f, k)) * if (by) max(1 - sm(0.04f, 0.32f, c), sm(0.42f, 0.80f, c)) else 1f
+    val left = if (by) min(end, xN - 24 * tall / (0.71f * SIZE)) else end
     var most = 0f; var least = 0f; if (calmOf !== told.was) { calmOf = told.was; calm = Far.calm(told.was) }; val each = sm(5f, 13f, (end - 20) / max(1, old)); fun was(i: Int): Float { return mix(calm[i], told.was[i], each) }; for (i in 0 until old) { most = max(most, v - was(i)); least = min(least, v - was(i)) }; val zoom = min(g.zoom, min(if (most > 0) 46 / most else 99f, if (least < 0) 86 / -least else 99f)) * mix(0.55f, 1f, c)
-    for (i in 0..old) { val a = if (i < old) ago[i] else 0f; val at = t.at(a); val px = if (i < old) 20 + (ago[0] - a) / ago[0] * (end - 20) else end; val py = if (i < old) level + (v - was(i)) * zoom else level; q[i * 2] = mix(t.line[at * 2], px, go); q[i * 2 + 1] = mix(t.line[at * 2 + 1], py, go) }
-    val by = t.line[0] > t.unitX; if (by && old > 0) { val r = q[old * 2]; val k0 = (r - xE - 5) / max(1f, r - q[0]); if (k0 < 1) { val s = mix(1f, max(0.2f, k0), 1 - sm(0.16f, 0.44f, c)); for (i in 0 until old) q[i * 2] = r - (r - q[i * 2]) * s } }   // on the small widget the line stands beside the number: it draws in there while it is still under it, and only then comes up
+    for (i in 0..old) { val a = if (i < old) ago[i] else 0f; val at = t.at(a); val px = if (i < old) 20 + (ago[0] - a) / ago[0] * (left - 20) else left; val py = if (i < old) level + (v - was(i)) * zoom else level; q[i * 2] = mix(t.line[at * 2], px, go); q[i * 2 + 1] = mix(t.line[at * 2 + 1], py, go) }
     val x0 = xN - 4; val x1 = xE + 4; val under = yN + tall / 2 + 8; var dip = 0f; var top = 1e9f; for (i in 0..old) { dip = max(dip, sm(x0 - 46, x0 + 6, q[i * 2]) * (1 - sm(x1 - 6, x1 + 46, q[i * 2]))); top = min(top, q[i * 2 + 1]) }
-    dip *= sm(0f, if (by) 0.16f else 0.10f, c) * (1 - sm(0.80f, 1f, c)); val flat = 1 - 0.55f * dip; val down = max(0f, under - top) * dip; for (i in 0..old) q[i * 2 + 1] = top + (q[i * 2 + 1] - top) * flat + down
+    dip *= if (by) 0f else sm(0f, 0.10f, c) * (1 - sm(0.80f, 1f, c)); val flat = 1 - 0.55f * dip; val down = max(0f, under - top) * dip; for (i in 0..old) q[i * 2 + 1] = top + (q[i * 2 + 1] - top) * flat + down
     if (n > 1) { line.through(q, n, true); pen.line(line, mix(2.4f, 2.6f, c), t.tone, o) }; pen.dot(q[old * 2], q[old * 2 + 1], mix(t.dot, 6.5f, go), t.tone, o * if (n > 1) 1f else mix(t.alone, 1f, go))
   }
   companion object { private const val SIZE = 56f; /** So long, in ms, is the line beside the number there, and gone. */ const val BLINK = 550.0 }

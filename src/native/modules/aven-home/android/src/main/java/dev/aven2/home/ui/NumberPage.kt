@@ -7,6 +7,7 @@ import dev.aven2.home.land.sm
 import dev.aven2.home.stage.Frame
 import org.json.JSONObject
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * What the big number opens: the page it is about. The glass starts where the number stands and the page lies still behind it, as
@@ -54,31 +55,38 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
   }
 
   /** They stand exactly on the land's own digits before they change places with them, and exactly on the written ones at the other end: never two numbers beside each other. */
-  private fun wayOf(q: Float) = clamp((q - 0.02f) / 0.965f)
+  private fun wayOf(q: Float) = Digits.ahead((q - 0.02f) / 0.965f)   // ahead of its page: small before the words under it come, and they are away before it grows
+  /** Their reflection in the water and their light on the land, meanwhile. */
+  internal fun echo(q: Float) = 1 - sm(0.02f, 0.40f, q)
   /** Before the widgets take their step. */
-  fun step() { if (!on) { s.flies = false; stage.shown = 1f; stage.said = 1f; same = false; return }; look(); Digits.round(land, s.home); s.flies = same; stage.shown = if (same) 1 - sm(0.01f, 0.02f, q) else 1f; stage.said = 1 - sm(0f, 0.10f, q) }
+  fun step() { if (!on) { s.flies = false; stage.shown = 1f; stage.echo = 1f; stage.said = 1f; same = false; return }; look(); Digits.round(land, s.home); s.flies = same; stage.shown = if (same) 1 - sm(0.01f, 0.02f, q) else 1f; stage.echo = if (same) echo(q) else 1f; stage.said = 1 - sm(0f, 0.10f, q) }
   /** Its words and rows, still in their place. */
   val body = Body()
   inner class Body internal constructor() : Piece() {
     private var day = 1f; private var graph = 0f; private var words = 0f; private var figure = 0f; private var push = 0f; private var sink = 0f
     internal fun fresh() = again()
-    internal fun step() { if (!on) { o = 0f; return }; val q = q; day = sm(0.3f, 0.7f, stage.day.v); o = sm(0.14f, 0.60f, q); x = 0f; y = 26 * (1 - q) * (1 - q) - s.rolled; val late = if (s.comes) sm(0.68f, 0.93f, q) else sm(0.74f, 0.97f, q); graph = sm(0.36f, 0.80f, q); words = late; figure = if (same) sm(0.986f, 0.992f, q) else late
+    internal fun step() { if (!on) { o = 0f; return }; val q = q; day = sm(0.3f, 0.7f, stage.day.v); o = sm(0.26f, 0.62f, q); x = 0f; y = 26 * (1 - q) * (1 - q) - s.rolled; val late = if (s.comes) sm(0.82f, 0.97f, q) else sm(0.80f, 0.98f, q); graph = sm(0.46f, 0.84f, q); words = late; figure = if (same) sm(0.986f, 0.992f, q) else late
       val way = if (same) 1 - wayOf(q) else 0f; push = if (way > 0f) way * (land.last().right - ends.last().right) else 0f; sink = if (way > 0f) way * (land[0].y - ends[0].y) else 0f; val at = if (whole) screen.span.v else 0f; face?.at = at; face?.picked = if (whole) screen.pick.v else 0f; shows(day, graph, words, figure, push, sink, at, if (whole) screen.pick.shown else 0f, turn?.step() ?: 1f) }
     override fun draw(pen: Pen) { val t = turn ?: return; pen.day = day; t.draw(pen, stage.frame.w, tall + (page?.h ?: 0f)) { it.face.lead(pen, stage.frame.w, graph, words, figure, push, sink); pen.into(0f, it.face.spots.h) { it.page?.draw(pen) } } }
+  }
+  private val ground = kit.shape()
+  /** Digits on their way, with the land still in front of them. sunk: how far it has gone down, 0 to 1; land: where they stand on it. */
+  internal fun behind(pen: Pen, sunk: Float, land: List<Digits.Ink>, draw: () -> Unit) {
+    val r = screen.ridges[stage.place.index]; if (sunk >= 1f || r == null) return draw(); val f = stage.frame; lay(r, sunk * f.cap * 0.9f); pen.board.without(ground, 0f, land.minOf { it.y - it.h } - 20, f.w, f.cap * 2.2f, draw)
+  }
+  /** The land in front of the number, from its edge against the sky on down; where the number stands in front of it, from the rocks before it and from the line it stands on. It sinks away as the digits come out from behind it, and rises before them on their way back. */
+  private fun lay(r: FloatArray, down: Float) {
+    val f = stage.frame; val p = stage.place; val foot = stage.number.ends; val rocks = p.stand.behind > 0; val z = p.zoom * screen.breath(); val a = (f.w / f.h) / LAND_ASPECT; ground.clear(); ground.move(-9f, f.h * 2)
+    for (i in r.indices) { val u = (i + 0.5f) / r.size; val x = ((u + p.panX - 0.5f) * z / minOf(1f, a) + 0.5f) * f.w; if (x < -8 || x > f.w + 8) continue; val y = f.y((r[i] + p.panY - p.hz) * z + p.hz); ground.line(x, (if (!p.stand.front) y else if (rocks) min(y, foot) else foot) + down) }
+    ground.line(f.w + 9, f.h * 2); ground.close()
   }
   /** The digits on their way. */
   val digits = Flight()
   inner class Flight internal constructor() : Piece() {
-    private val shape = kit.shape(); private val ground = kit.shape(); private var sunk = 1f; private var way = 0f; private var day = 1f; private var up = 0f
-    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)) * (1 - sm(0f, 0.4f, screen.span.v)) * (1 - sm(0f, 0.4f, screen.pick.v)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; sunk = if (stage.place.stand.front) 1f else sm(0f, 0.42f, way); shows(way, day, up, land[0].x, land[0].y) }
-    override fun draw(pen: Pen) { if (land.size != ends.size) return; lib.between(shape, land, if (up == 0f) ends else ends.map { Digits.Ink(it.ch, it.x, it.w, it.y - up, it.h) }, way); pen.day = day; val white = 1 - sm(0.06f, 0.20f, way)
-      val r = screen.ridges[stage.place.index]; if (sunk >= 1f || r == null) return pen.white(shape, white); lay(r, sunk * stage.frame.cap * 0.9f); val f = stage.frame; pen.board.without(ground, 0f, land.minOf { it.y - it.h } - 20, f.w, f.cap * 2.2f) { pen.white(shape, white) }
-    }
-    /** The land in front of the number, from its edge against the sky on down. It sinks away as the digits come out from behind it, and rises before them on their way back. */
-    private fun lay(r: FloatArray, down: Float) {
-      val f = stage.frame; val p = stage.place; val a = (f.w / f.h) / LAND_ASPECT; ground.clear(); ground.move(-9f, f.h * 2)
-      for (i in r.indices) { val u = (i + 0.5f) / r.size; val x = ((u + p.panX - 0.5f) * p.zoom / minOf(1f, a) + 0.5f) * f.w; if (x < -8 || x > f.w + 8) continue; ground.line(x, f.y((r[i] + p.panY - p.hz) * p.zoom + p.hz) + down) }
-      ground.line(f.w + 9, f.h * 2); ground.close()
+    private val shape = kit.shape(); private var sunk = 1f; private var way = 0f; private var day = 1f; private var up = 0f
+    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)) * (1 - sm(0f, 0.4f, screen.span.v)) * (1 - sm(0f, 0.4f, screen.pick.v)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; sunk = sm(0f, 0.42f, way); shows(way, day, up, land[0].x, land[0].y) }
+    override fun draw(pen: Pen) { if (land.size != ends.size) return; lib.between(shape, land, if (up == 0f) ends else ends.map { Digits.Ink(it.ch, it.x, it.w, it.y - up, it.h) }, way); pen.day = day; val white = 1 - sm(0.36f, 0.54f, way)   // the land's own colour until its page is behind it
+      behind(pen, sunk, land) { pen.white(shape, white, stage.number.ink) }
     }
   }
 }

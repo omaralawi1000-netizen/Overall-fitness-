@@ -78,6 +78,8 @@ class Reel(private val calm: Boolean = false) {
   var pos = 0f; private set
   fun set(least: Int, most: Int, at: Int, turns: Boolean = false) { this.least = least; this.most = most; this.turns = turns; at(at.toFloat()) }
   fun at(x: Float) { pos = x; way = null }
+  /** Its lines have been told again, by so many further down: it stands, or goes on rolling, where the same line is now. */
+  fun shift(by: Int, most: Int) { this.most = most; if (by == 0) return; pos += by; way = way?.let { m -> Way(m.to + by, m.a, m.b, m.k).also { it.x = m.x } }; val t = line(way?.to ?: pos); if (t.toFloat() != (way?.to ?: pos)) at(t.toFloat()) }
   private fun line(x: Float) = x.roundToInt().let { if (turns) it else it.coerceIn(least, most) }
   val rolls get() = way != null
   /** The line that is in the middle now, and the one it will come to rest on. */

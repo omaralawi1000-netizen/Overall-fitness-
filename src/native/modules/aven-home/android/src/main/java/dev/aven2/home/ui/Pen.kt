@@ -33,11 +33,11 @@ class Pen(val kit: Kit) {
     for (p in d.parts) if (p.line) board.stroke(p.shape, wide, ink(tone, o * p.o)) else board.fill(p.shape, ink(tone, o * p.o)); board.pop()
   }
   inline fun into(x: Float, y: Float, s: Float = 1f, draw: () -> Unit) { board.push(); board.move(x, y); if (s != 1f) board.scale(s); draw(); board.pop() }
-  /** A shape on its way from the land's white into the page's ink; o: how much of it is still white. */
-  fun white(s: Shape, o: Float) {
+  /** A shape on its way from the land's own light colour (red, green, blue) into the page's ink; o: how much of it is still the land's. */
+  fun white(s: Shape, o: Float, land: FloatArray, a: Float = 1f) {
     val c = ink(Tone.INK)
     fun m(k: Int, w: Float) = mix((c ushr k and 255).toFloat(), w, o).toInt() shl k
-    board.fill(s, m(24, 255 * all) or m(16, 255f) or m(8, 255f) or m(0, 255f))
+    board.fill(s, ((mix((c ushr 24).toFloat(), 255 * all, o) * a).toInt() shl 24) or m(16, 255 * land[0]) or m(8, 255 * land[1]) or m(0, 255 * land[2]))
   }
   /** So far under the top of these words is the line their letters stand on. */
   fun foot(type: String) = base(look.type(type), 0f, density)

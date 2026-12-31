@@ -79,6 +79,8 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
 
   // ---------- from the screen ----------
   /** This is how it looks in this picture. at: when it will be seen (System.nanoTime), 0 when nobody can say. */
+  /** Land.breath, for whoever has to meet its edges. */
+  val breath get() = land?.breath ?: 1f
   fun hand(at: Long, tell: (LandInput) -> Unit) {
     synchronized(waiting) { tell(waiting); fresh = true; meant = at; if (asked) return; asked = true }
     on.post(drawHanded)
@@ -87,7 +89,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     val at: Long; var due: Boolean; val now = System.nanoTime(); synchronized(waiting) { asked = false; at = meant; due = if (at > 0 && lastAt > 0) at - lastAt > (if (waiting.hidden) SLOW else PACE) else now - last > PACE; if (!Tries.paced) due = true }
     if (now - max(last, lastHand) > 120_000_000) began = now; lastHand = now
     land?.let { l -> synchronized(waiting) {   // nothing of the land itself has changed
-      l.holds = waiting.glassOnly && now - began < Tries.hold * 1_000_000L; val same = !first && whole && !stale && !l.waits && waiting.same(input)
+      l.holds = waiting.glassOnly && waiting.echo == input.echo && now - began < Tries.hold * 1_000_000L; val same = !first && whole && !stale && !l.waits && waiting.same(input)
       if (same && (waiting.hidden || !waiting.moving) && l.resting && (done || !hurry) && abs(waiting.sceneMs - input.sceneMs) < 30_000) { fresh = false; return@safely }   // at rest: once in half a minute is enough for the light
       if (same && l.holds) due = false
     } }

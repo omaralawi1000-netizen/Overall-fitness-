@@ -97,6 +97,8 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   }
   /** Where a place's land begins against the sky, as soon as its pictures are there (PictureLoader.RIDGE columns, from the top, 0 to 1). */
   var onRidge: (Int, FloatArray) -> Unit = { _, _ -> }
+  /** The place comes a little nearer and goes back, all the time (breathe in land.frag): how large it is drawn now. */
+  @Volatile var breath = 1f; private set
 
   // ---------- the trip to the next place ----------
   private var home = -1; private var next = -1; private var all = false; private var nextReady = false; private var lost = -1; private var banks = 0; private var banksAsked = false; private var flight: Flight? = null; private var flew = false; private val sunA = FloatArray(2); private val sunB = FloatArray(2)
@@ -200,7 +202,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     if (c.storm > 0.3f && time > nextBolt) { flashAt = time; nextBolt = time + 3 + (Math.random() * 7).toFloat() }
     val ft = time - flashAt; val flash = if (s == null && ft >= 0 && ft < 0.6f) (exp(-ft * 9) + 0.6f * exp(-abs(ft - 0.18f) * 30)) * c.storm else 0f
     if (s != null) { windX = time * (0.010f + 0.058f * c.wind); windY = -time * 0.006f } else { val ck = input.cloudSpeed - 1 + pace; windX += dt * ck * (0.010f + 0.058f * c.wind); windY -= dt * ck * 0.006f }
-    u.f("uDusk", sm(150f, 210f, sun.az)); u.f("uCloudOff", windX, windY); u.f("uMixS", sm(-2.5f, 4.5f, el)); u.f("uTime", time)
+    u.f("uDusk", sm(150f, 210f, sun.az)); u.f("uCloudOff", windX, windY); u.f("uMixS", sm(-2.5f, 4.5f, el)); u.f("uTime", time); breath = 1 + 0.025f * (0.5f + 0.5f * sin(time * 0.035f))
     u.f("uEl", el); u.f("uTwi", twi); u.f("uNL", nl); u.f("uNS", ns); u.f("uDeep", sm(-12f, -18f, el)); u.f("uHour", hour)
     moonRaw = moon.frac.pow(1.6f) * sm(-2f, 12f, moon.el); u.f("uM", moonRaw * (1 - 0.55f * c.cloud) * ns); u.f("uMoonAmb", 1 - sm(2f, 10f, moon.el))
     u.f("uWinOn", lerpSteps(hour, WIN_H, WIN_V)); u.f("uLampOn", max(sm(1f, -1f, el), c.fog * 0.6f))

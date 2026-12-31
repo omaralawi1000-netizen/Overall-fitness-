@@ -51,11 +51,12 @@ class SmallPiece(private val screen: HomeScreen) : Piece() {
   }
   override fun draw(pen: Pen) {
     val t = g.told ?: return; val all = pen.all; val q = clamp(g.p.v); pen.day = day; pen.board.push(); if (solid) pen.box(0f, 0f, w, h, g.corner, Tone.GROUND); pen.board.clip(0f, 0f, max(1f, w), max(1f, h), max(0.1f, g.corner)); val mid = wide / 2
-    // out of a button or a day it comes as a whole, small first; out of the pill, and with the night's digits, it is its own size from the start
-    val scale = if (g.row || digits.same) 1f else max(0.05f, w / wide); if (scale != 1f) pen.board.scale(scale) else if (digits.same) pen.board.move(g.goal[0] - g.box[0], 0f); val foot = h / scale
+    // out of a button or a day it comes as a whole, small first; out of the pill it is its own size from the start
+    val scale = if (g.row) 1f else max(0.05f, w / wide); if (scale != 1f) pen.board.scale(scale); val foot = h / scale
     val r = if (g.row) was else null; val stays = if (g.kept) 0f else 1f; val same = stays == 1f && r?.main?.text == t.title   // the same word at both ends stays that word
-    if (r != null) { val o = (1 - sm(0f, 0.30f, q)) * stays; if (!same) pen.put(r.main, mix(22f, 18f, q), mix(13f, 15f, q), Tone.INK, o); r.rest?.let { pen.put(it, mix(22f, 18f, q), mix(34f, 40f, q), Tone.INK2, o) } }
-    val head = if (digits.same) sm(0.62f, 0.96f, g.p.v) * g.said else if (g.row) sm(0.10f, 0.42f, q) else g.said; if (same) { val n = kit.words(t.title, "head2"); val k = mix(r!!.main.style.size / n.style.size, 1f, q); pen.put(n, mix(22f, 18f, q), mix(13f, 15f, q) + n.style.line * (1 - k) / 2, Tone.INK, 1f, k) } else pen.put(kit.cut(t.title, "head2", wide - 76), 18f, 15f, Tone.INK, head); pen.put(kit.cut(t.sub, "small", wide - 76), 18f, 40f, Tone.INK2, head); pen.all = all * g.said   // the night's digits come down past it first
+    if (r != null) { val o = (1 - sm(0f, 0.17f, q)) * stays;   // the button's own words are away before the pop-up's come, and the other way round
+      if (!same) pen.put(r.main, mix(22f, 18f, q), mix(13f, 15f, q), Tone.INK, o); r.rest?.let { pen.put(it, mix(22f, 18f, q), mix(34f, 40f, q), Tone.INK2, o) } }
+    val head = if (digits.same) sm(0.62f, 0.96f, g.p.v) * g.said else if (g.row) sm(0.19f, 0.46f, q) else g.said; if (same) { val n = kit.words(t.title, "head2"); val k = mix(r!!.main.style.size / n.style.size, 1f, q); pen.put(n, mix(22f, 18f, q), mix(13f, 15f, q) + n.style.line * (1 - k) / 2, Tone.INK, 1f, k) } else pen.put(kit.cut(t.title, "head2", wide - 76), 18f, 15f, Tone.INK, head); pen.put(kit.cut(t.sub, "small", wide - 76), 18f, 40f, Tone.INK2, head); pen.all = all * g.said   // the night's digits come down past it first
     val cx = wide - 32; pen.box(cx - 17, 15f, 34f, 34f, 17f, Tone.INK, 0.10f + 0.12f * g.cross.v); cross.clear(); cross.move(cx - ARM, 32 - ARM); cross.line(cx + ARM, 32 + ARM); cross.move(cx + ARM, 32 - ARM); cross.line(cx - ARM, 32 + ARM); pen.line(cross, 1.575f, Tone.INK)
     // never behind Save while it is still low
     pen.board.push(); pen.board.clip(0f, 0f, wide, max(1f, foot - 66), 0.1f)
@@ -64,13 +65,13 @@ class SmallPiece(private val screen: HomeScreen) : Piece() {
     val y0 = g.lay.wheels; val sh = g.shake.v; pen.box(SIDE, y0 + 65, room, 40f, 20f, Tone.SOFT); val each = room / t.wheels.size
     pen.into(sh, 0f) { pen.board.melt(wide, y0 + 18, y0 + 18 + FADE, y0 + 152 - FADE, y0 + 152, true) { t.wheels.forEachIndexed { i, q -> wheel(pen, q, g.reels[i].pos, SIDE + (i + 0.5f) * each, y0 + Small.MIDDLE) } } }
     t.wheels.forEachIndexed { i, q -> val n = kit.words(q.name, "wheelName"); pen.put(n, SIDE + (i + 0.5f) * each - n.w / 2, y0, Tone.INK2) }
-    val y1 = g.lay.sum; g.sum?.let { (a, b) -> if (a.isNotEmpty()) { val m = kit.words(a, "sumBold"); val r = kit.words(b, "sum"); val x = mid - (m.w + r.w) / 2 + sh; val late = if (digits.same) sm(0.90f, 1f, g.p.v) else 1f; pen.put(r, x + m.w, y1, Tone.INK2, late)
+    val y1 = g.lay.sum; g.sum?.let { (a, b) -> if (a.isNotEmpty()) { val m = kit.words(a, "sumBold"); val r = kit.words(b, "sum"); val x = mid - (m.w + r.w) / 2 + sh; val late = if (digits.same) sm(0.95f, 0.995f, g.p.v) else 1f; pen.put(r, x + m.w, y1, Tone.INK2, late)
       // while its digits are on their way only the letters between them stand there
       if (!flies) pen.put(m, x, y1) else LETTERS.findAll(a).drop(if (digits.carries) 1 else 0).forEach { val n = kit.words(it.value, "sumBold"); pen.put(n, x + kit.words(a.take(it.range.last + 1), "sumBold").w - n.w, y1, Tone.INK, late) } } }
     pen.board.pop(); pen.all = all; val z = 1 - 0.035f * g.go.v; val n = kit.words(t.ok, "save")
     // the pill's own button becomes Save, on its way to the whole width
     if (r?.go != null) { val x = mix(w - 91, SIDE, q); val y = foot - mix(57f, 62f, q); val b = mix(84f, room, q); val turn = sm(0.12f, 0.45f, q); val o = max(turn, stays)
-      pen.into(x + b * (1 - z) / 2, y + 25 * (1 - z), z) { val fine = if (g.fine) 1f else 0.4f; if (r.quiet) pen.box(0f, 0f, b, 50f, 25f, Tone.BUTTON_SOFT, (1 - turn) * o); pen.box(0f, 0f, b, 50f, 25f, Tone.BUTTON, (if (r.quiet) turn else 1f) * fine * o); pen.put(r.go, (b - r.go.w) / 2, 0f, if (r.quiet) Tone.INK else Tone.BUTTON_INK, (1 - turn) * stays); pen.put(n, (b - n.w) / 2, 0f, Tone.BUTTON_INK, turn) } }
+      pen.into(x + b * (1 - z) / 2, y + 25 * (1 - z), z) { val fine = if (g.fine) 1f else 0.4f; if (r.quiet) pen.box(0f, 0f, b, 50f, 25f, Tone.BUTTON_SOFT, (1 - turn) * o); pen.box(0f, 0f, b, 50f, 25f, Tone.BUTTON, (if (r.quiet) turn else 1f) * fine * o); val one = r.go.text == n.text && !r.quiet && stays == 1f; if (!one) pen.put(r.go, (b - r.go.w) / 2, 0f, if (r.quiet) Tone.INK else Tone.BUTTON_INK, (1 - sm(0f, 0.5f, turn)) * stays); pen.put(n, (b - n.w) / 2, 0f, Tone.BUTTON_INK, if (one) 1f else sm(0.5f, 1f, turn)) } }
     else { val o = if (g.row) sm(0.20f, 0.60f, q) else g.said; pen.into(SIDE + room * (1 - z) / 2, foot - 62 + 25 * (1 - z), z) { pen.box(0f, 0f, room, 50f, 25f, Tone.BUTTON, (if (g.fine) 1f else 0.4f) * o); pen.put(n, (room - n.w) / 2, 0f, Tone.BUTTON_INK, o) } }
     pen.all = all; pen.board.pop()
   }
@@ -94,11 +95,17 @@ class SmallPiece(private val screen: HomeScreen) : Piece() {
     internal fun make() {
       if (!g.up || !g.faint) { o = 0f; same = false; told = null; return }; val now = if (stage.track.near == NIGHT) stage.number.digits().filter { !it.mark } else emptyList(); if (now.isNotEmpty()) { land = now; hour = stage.number.letter(); Digits.round(land, g.from) }
       val s = g.sum; if (s !== told || gx != g.goal[0] || gy != g.goal[1]) { told = s; gx = g.goal[0]; gy = g.goal[1]; ends = if (s == null) emptyList() else { val m = kit.words(s.first, "sumBold"); val r = kit.words(s.second, "sum"); val x = gx + wide / 2 - (m.w + r.w) / 2; LETTERS.find(s.first).let { l -> letter = l?.value ?: ""; if (l != null) { hourTo[0] = x + kit.words(s.first.take(l.range.last + 1), "sumBold").w - kit.words(letter, "sumBold").w; hourTo[1] = gy + g.lay.sum } }; screen.number.lib.of(kit, "sumBold", s.first, x, gy + Pen.base(m.style, g.lay.sum, stage.frame.density)) } }
-      same = land.isNotEmpty() && land.size == ends.size; val q = g.p.v; stage.shown = if (same) 1 - sm(0.01f, 0.02f, q) else 1 - sm(0f, 0.30f, q); stage.said = 1 - sm(0f, 0.30f, q)
+      same = land.isNotEmpty() && land.size == ends.size; val q = g.p.v; stage.shown = if (same) 1 - sm(0.01f, 0.02f, q) else 1 - sm(0f, 0.30f, q); stage.echo = if (same) screen.number.echo(q) else stage.shown; stage.said = 1 - sm(0f, 0.30f, q)
     }
-    internal fun step() { val q = g.p.v; o = if (!g.up || !same || q >= 0.997f) 0f else sm(0f, 0.01f, q); if (o <= 0f) return; way = clamp((q - 0.02f) / 0.965f); day = sm(0.3f, 0.7f, stage.day.v); shows(way, day, land[0].x, land[0].y, land[0].h, ends[0].x, ends.hashCode().toFloat()) }
-    override fun draw(pen: Pen) { if (land.size != ends.size) return; screen.number.lib.between(shape, land, ends, way); pen.day = day; pen.white(shape, 1 - sm(0.06f, 0.20f, way))
-      val l = hour; if (l != null && letter.isNotEmpty()) { val z = mix(l[2] / pen.look.type("sumBold").size, 1f, way); pen.put(kit.words(letter, "sumBold"), mix(l[0], hourTo[0], way), mix(l[1], hourTo[1] + pen.foot("sumBold"), way) - pen.foot("sumBold") * z, Tone.INK, 1f, z) } }
+    internal fun step() { val q = g.p.v; o = if (!g.up || !same || q >= 0.997f) 0f else sm(0f, 0.01f, q); if (o <= 0f) return; way = Digits.ahead((q - 0.02f) / 0.965f); day = sm(0.3f, 0.7f, stage.day.v); shows(way, day, land[0].x, land[0].y, land[0].h, ends[0].x, ends.hashCode().toFloat()) }
+    override fun draw(pen: Pen) { if (land.size != ends.size) return; pen.day = day; val lib = screen.number.lib; val white = 1 - sm(0.06f, 0.30f, way); val ink = stage.number.ink
+      // a digit that isn't the same at both ends (the minute has changed meanwhile) turns into the other on the way, never where it lands
+      val (alike, odd) = land.indices.partition { land[it].ch == ends[it].ch }; val turn = sm(0.40f, 0.70f, way)
+      screen.number.behind(pen, sm(0.02f, 0.40f, way), land) {
+        lib.between(shape, alike.map { land[it] }, alike.map { ends[it] }, way); pen.white(shape, white, ink)
+        if (odd.isNotEmpty()) for (new in 0..1) { lib.between(shape, odd.map { land[it] }, odd.map { i -> ends[i].let { Digits.Ink(if (new == 1) it.ch else land[i].ch, it.x, it.w, it.y, it.h) } }, way); pen.white(shape, white, ink, if (new == 1) turn else 1 - turn) }
+      }
+      val l = hour; if (l != null && letter.isNotEmpty()) { val z = mix(l[2] / pen.look.type("sumBold").size, 1f, way); pen.put(kit.words(letter, "sumBold"), mix(l[0], hourTo[0], way), mix(l[1], hourTo[1] + pen.foot("sumBold"), way) - pen.foot("sumBold") * z, Tone.INK, mix(0.62f, 1f, sm(0f, 0.25f, way)), z) } }   // (on the land it is fainter)
   }
   companion object { private val LETTERS = Regex("\\p{L}+"); /** Half as wide as the cross. */ private const val ARM = 5.25f; private const val SIDE = 12f; private const val PAD = 12f; private const val GAP = 6f; private const val FADE = 45f; private const val LINE = 23f; /** The moment of the day whose number is the night to come. */ const val NIGHT = 4 }
 }

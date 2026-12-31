@@ -40,9 +40,9 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
   val on get() = p.t > 0f; val up get() = told != null
   val corner get() = mix(if (row) look.size("pillCorner") else min(24f, from[3] / 2), look.size("corner"), clamp(p.v))
   /** How much there is of its glass, and of what stands on it. */
-  val seen get() = if (faint) clamp((p.v - 0.02f) / 0.14f) else 1f; val said get() = if (row) sm(0.30f, 0.85f, p.v) else if (faint) sm(0.35f, 0.90f, p.v) else sm(0.12f, 0.70f, p.v)
+  val seen get() = if (faint) sm(0.03f, 0.36f, p.v) else 1f; val said get() = if (row) sm(0.30f, 0.85f, p.v) else if (faint) sm(0.35f, 0.90f, p.v) else sm(0.12f, 0.70f, p.v)
   /** How much of the pill's own words is on the pill, while it is the pop-up: none, until it is back with something new to say. */
-  val back get() = if (!up || !row) 1f else if (saved) 1 - sm(0f, 0.30f, p.v) else 0f
+  val back get() = if (!up || !row) 1f else if (saved) 1 - sm(0f, 0.17f, p.v) else 0f
   /** What he set is on its way: the old words don't come back. */
   val kept get() = saved
   private val f get() = stage.frame
@@ -66,8 +66,15 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
     if (up) shut(); told = t; lay = l; this.faint = faint; this.row = row; o.copyInto(from); pick = t.pick; before = pick; chose.at(1f); t.wheels.forEachIndexed { i, w -> reels[i].set(0, w.rows.size - 1, w.at, w.turns); ticks[i] = reels[i].near }
     p.damp = 1f; p.to(1f, look.spring("small")[0]); place(); stage.feel(5)
   }
-  /** The day has been told again: the same lines may come to something else by now. */
-  fun again(t: SmallTold?) { val h = told ?: return; if (on && t != null && t.what == h.what && t.wheels.map { it.rows } == h.wheels.map { it.rows } && t.chips.map { it.id } == h.chips.map { it.id }) told = t }
+  /**
+   * The day has been told again: the same lines may come to something else by now, and the first of them may have gone by (an hour he can
+   * no longer wake up at). Always, for the number on the land: that is told again too, and its digits have to be the same at both ends.
+   */
+  fun again(t: SmallTold?) {
+    val h = told ?: return; if ((!on && !faint) || t == null || t.what != h.what || t.lines.size != h.lines.size || t.sums.isEmpty() != h.sums.isEmpty() || t.chips.map { it.id } != h.chips.map { it.id } || t.wheels.size != h.wheels.size) return
+    val by = t.wheels.zip(h.wheels) { a, b -> if (a.step != b.step || a.turns != b.turns || (a.least - b.least) % a.step != 0 || (a.turns && a.rows != b.rows)) return; (b.least - a.least) / a.step }
+    told = t; for ((i, k) in by.withIndex()) { reels[i].shift(k, t.wheels[i].rows.size - 1); ticks[i] = reels[i].near }
+  }
   fun close(v: Float = 0f) {
     if (!on) return; p.damp = 1f; p.to(0f, look.spring("smallOut")[0], min(p.vel, 0f) - v); if (!drop.still || drop.v != 0f) drop.to(0f); go.aim(0f); cross.aim(0f)
     if (faint && !saved) { val at = told!!.wheels[0].at; if (reels[0].aim != at || (!reels[0].rolls && reels[0].pos != at.toFloat())) reels[0].roll(at.toFloat(), 0f, 14f) }   // what he only looked at isn't set: the number goes back as it came

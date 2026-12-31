@@ -558,7 +558,7 @@ uniform vec4 uNumA, uNumB;
 uniform vec3 uNumInk;
 uniform vec4 uNumF;
 uniform vec4 uNumK;
-uniform float uNumE;
+uniform vec2 uNumE;
 uniform vec3 uNumW;
 uniform float uCalm;
 uniform vec4 uPsq;
@@ -636,7 +636,7 @@ f *= mix(vec3(1.0), vec3(1.07, 0.96, 0.90), uWarm * 0.7);
 c = mix(c, f + sunCol() * exp(-sd / 0.10) * 0.10 * smoothstep(-0.03, 0.02, uSunEl), 0.97 * fk);
 }
 if (uNumK.w > 0.0) c += uNumInk * numAt(log2(max(uRes.x, 1.0) / 15.0)) * uNumK.w;
-float nA = uInkS > 0.5 ? numAt(0.0) : 0.0;
+float nA = uInkS > 0.5 ? numAt(0.0) * uNumE.y : 0.0;
 if (nA > 0.0) {
 vec3 ink = mix(uNumInk, c, uNumK.y * (1.0 - uNumF.x) * smoothstep(0.085, 0.0, uHz - p.y));
 ink = mix(ink, max(c, ink), clamp(exp(-sd / 0.055) * vis * uNumK.z, 0.0, 0.8));
@@ -1351,7 +1351,7 @@ if (s.y < uNumA.w && s.y < uNumB.w) return c;
 if (s.y < uNumF.y) {
 if (uForest > 0.0) c *= 1.0 - 0.34 * gapAt(p) * numAt(4.2 + uSkL) * smoothstep(0.0, uNumF.z, uNumF.y - s.y) * smoothstep(0.35, 0.75, lum(c));
 if (uInkS < 0.5) return c;
-return mix(c, uNumInk, numFa(numAt(0.0), s, p, m));
+return mix(c, uNumInk, numFa(numAt(0.0) * uNumE.y, s, p, m));
 }
 if (uNumF.w > 0.0 && m.g > 0.0) {
 float dn = s.y - uMir.x, k = dn / uNumBox.y; if (dn < 0.0) return c; vec2 g = gWn / (1.0 + length(gWn));
@@ -1463,11 +1463,11 @@ col += sol * wSolid;
 #ifdef F_SKY
 if (wSolid > 0.01 && p.y < uHz + 0.004) {
 float lz = log2(max(uRes.x, 1.0) / 26.0), nl = numAt(lz);
-if (nl > 0.01) { float edge = smoothstep(0.02, 0.5, textureLod(uAM, p, 4.0).r); col += uNumInk * (0.35 * lum(uNumInk) * 0.10 + sol * 1.5) * nl * edge * uNumE * wSolid; }
+if (nl > 0.01) { float edge = smoothstep(0.02, 0.5, textureLod(uAM, p, 4.0).r); col += uNumInk * (0.35 * lum(uNumInk) * 0.10 + sol * 1.5) * nl * edge * uNumE.x * wSolid; }
 }
 if (m.r > 0.001) { vec3 sk = skyColor(p);
 #ifdef F_TRAIN
-if (rail > 0.0) sk = mix(sk, mix(uNumInk, sk, uNumK.y * smoothstep(0.085, 0.0, uHz - p.y)), numAt(0.0) * rail);
+if (rail > 0.0) sk = mix(sk, mix(uNumInk, sk, uNumK.y * smoothstep(0.085, 0.0, uHz - p.y)), numAt(0.0) * uNumE.y * rail);
 #endif
 col += sk * m.r; }
 #endif
@@ -2158,7 +2158,7 @@ col *= 1.0 - uAirN * t * t * (3.0 - 2.0 * t) * vec3(1.18, 1.0, 0.72);
 #ifdef FROST
 float nA = 0.0;
 #else
-float nA = numL(sN, 0.0);
+float nA = numL(sN, 0.0) * uNumE.y;
 #endif
 { float n = nA * (1.0 - smoothstep(0.0, 0.10, uFrostA)); if (n > 0.002) col = numOn(col, sN, iA, mN, n, sc.a, suS); nA *= mix(1.0, gapAt(iA), uForest); gNum = nA * (1.0 - smoothstep(0.0, 0.10, uFrostA)) * max(numFa(1.0, sN, iA, mN), smoothstep(0.3, 0.7, mN.r)); }
 if (uNear.x > 0.0) {

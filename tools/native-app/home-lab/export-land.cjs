@@ -19,7 +19,10 @@ const swap = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`the sk
 let land = swap(frag, '\nvoid main() {\n  vec2 fc = gl_FragCoord.xy;\n', '\n#ifdef FROST\nuniform vec2 uAt;\n#endif\nvoid main() {\n  vec2 fc = gl_FragCoord.xy;\n#ifdef FROST\n  fc -= uAt;\n#endif\n');
 land = swap(land, ', bar = false;\n  if (nearG) {\n', ', bar = false;\n#ifdef FROST\n  nearG = false; gD = -1e4; gP = gAl = gCv = 1.0;\n#endif\n  if (nearG) {\n');
 // no number in it (glass never shows it), and hardly any grain: that comes on at the screen's own pixels, with the glass
-land = swap(land, '\n  float nA = numL(sN, 0.0);\n', '\n#ifdef FROST\n  float nA = 0.0;\n#else\n  float nA = numL(sN, 0.0);\n#endif\n');
+land = swap(land, '\n  float nA = numL(sN, 0.0);\n', '\n#ifdef FROST\n  float nA = 0.0;\n#else\n  float nA = numL(sN, 0.0) * uNumE.y;\n#endif\n');
+// the digits themselves can be away (.y, while they fly over the glass) and their light and reflection still there: those go and come slower (NumberPage.echo)
+land = swap(land, 'uniform float uNumE;', 'uniform vec2 uNumE;'); land = swap(land, ' * edge * uNumE * ', ' * edge * uNumE.x * ');
+land = swap(land, '? numAt(0.0) : 0.0;', '? numAt(0.0) * uNumE.y : 0.0;'); land = swap(land, 'numFa(numAt(0.0), s, p, m)', 'numFa(numAt(0.0) * uNumE.y, s, p, m)'); land = swap(land, ', numAt(0.0) * rail);', ', numAt(0.0) * uNumE.y * rail);');
 // the clouds of a trip go round in a circle: said here too, because the OnePlus's chip drew their edge out into flat streaks instead (30 Dec)
 land = swap(land, 'vec3(x * B.x + A.w, ', 'vec3(fract(x * B.x + A.w), ');
 land = swap(land, ' * (3.0 / 255.0);', ' * GRIT;'); land = swap(land, '\nvoid main() {\n', '\n#ifdef FROST\n#define GRIT (0.5 / 255.0)\n#else\n#define GRIT (3.0 / 255.0)\n#endif\nvoid main() {\n');
