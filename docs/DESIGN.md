@@ -94,11 +94,12 @@ What it does not need to copy: the five moments, the swipe through the day, the 
 - Under a finger it glows (a 62 px pool of light at the thumb) and swells 1.5 to 2.5 px.
 - Glass appears by condensing: it clears in whole, starting 9 px small. It never slides in as a box.
 
-### 0.4a One glass for the whole app (31 Dec 2026, built in the sketch, waits for his yes to phone pictures)
+### 0.4a One glass for the whole app (test 33, settled by Omar 1 Jan 2027)
 His words, 31 Dec 20:48: "many things are different from each other", pop-ups "don't look like glass", X, small buttons and the
 bar "have a different tint", the white theme "doesn't really look like glass", at night "just a slightly more blur... Find a
 balance", "Is it better to have a tint or not?... I don't really know." Cause: eight separate recipes for glass, each fixed by
-itself. **If he says yes, this replaces every colour, blur, edge and shadow number in 0.4, 0.4b and 3.** Until then those are what he has approved.
+itself. **This replaces every colour, blur, edge and shadow number in 0.4, 0.4b and 3.**
+His words: "Yes, it's much better" (31 Dec, 23:14) and, beside a calmer one and one with no added colour, "I like the old one better, either way" (1 Jan, 00:47). Both others are out; the tint is not asked about again.
 - **One recipe, one place.** Cards, bar, buttons, X, plus, pop-ups, menus, opened pages, the Coach and the workout use the same
   sum. No screen, card or button may set its own blur, glass colour, edge or shadow. (Sketch: `GLASS` in `shared.js`, `glass.css`.)
 - **Day:** `0.55 + 0.42 × brightness behind`, its own colours at 0.66, a breath of the sky (0.16). So dark words stay easy to read
@@ -174,6 +175,7 @@ turned round at any moment. Seconds = the spring's response.
 | Another tab (sketch, tests 31 and 32, 31 Dec, not judged) | one value for everything: response 0.66, starting speed 0.4, past the middle at 0.18 s, still at 0.55 s. The old number sinks until 0.56 of the way, the new one rises from 0.17 and the old cards fade until 0.46, so the land never lies bare; no word over another; the bar's old words stay about four pictures, until the new ones are painted; a change that is interrupted goes on at its own speed; to Train the whole pull-out |
 | A swipe in a list (sketch, test 31, not judged) | one soft spring to the next stop, 0.42 to 0.58 by distance, takes over the finger's speed. Never a time of its own per stop, never a dead halt. A slow drag stays where it is, a very hard swipe goes all the way |
 | Another tab (older) | the place frosts (up to 26 px blur) 0.45, the number sinks 0.6; back: 0.8 |
+| The Coach's number (test 34) | one number at a time: the page's own is behind the land before the other begins, and the same way back. Small, beside the title, it has no land to hide behind and fades |
 | Coach (placeholder) | bar shrinks to a Home button while Coach stretches to an ask bar: 0.44 / 0.38 out, 0.38 / 0.42 back. Near each other the two glasses join like drops and let go |
 | Haptics | 5 ms passing a moment, 8 undo, 12 log, 14 start, 20 finish |
 | Doing nothing for 20 s | it drifts back to now, 0.8 |
@@ -232,6 +234,15 @@ At rest it is the same screen. Values: `aven2/home-rises-max-2026-12-22/` (`src/
 - **A day without a plan:** the pill shows the next routine in his usual order with Start. Not on a rest day or a break;
   a meal that is due or a running workout comes first; with no routines at all it says "Workout" and Choose.
 - **Calories left** take the big number's place once the day's protein is reached. Never both at once, no second number.
+
+### 0.6a Pop-ups and pages that open (test 34, 1 Jan 2027, built in the sketch, not judged)
+- **What you touch becomes the next thing.** The glass grows from the button or row itself; its sign, name and number travel to their new place. Closing is the same way back.
+- **No miniatures.** Nothing is blown up from a small copy. Letters and buttons have their own size all the way; rows come as the edge of the glass reaches them.
+- **One text is gone before the next one comes.** Words never cross words, and a panel is never empty.
+- **A page over a page** covers the old one row by row as its edge passes.
+- **A page change that turns round halfway** goes back from where it is, but only what is still visible; the rest comes from below.
+- **The last moving picture is the resting screen.** No jump at the end.
+- **Glass made out of sight stays clear in Chrome** (`backdrop-filter: url()`), until its value changes while it can be seen. `stir` in `shared.js` does that; every new floating piece has to go through it.
 
 ### 0.13 Widgets on a swipe up (moving sketch: "very fucking good", polished after it, 22 Dec)
 Values: `aven2/home-swipe-up-2026-12-22/src/widgets.js`. Home only.
