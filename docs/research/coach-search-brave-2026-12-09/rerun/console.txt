@@ -1,0 +1,26 @@
+
+── event-dm-wrestling (event) · brave 1017 ms · first words 5.1 s · whole 6.4 s · $0.0365 · searches 1, reads 0, rounds 1 (hvornår DM i brydning for seniorer er næste gang) · web numbers 6 in passages, 0 not ()
+Q: Søg hvornår DM i brydning for seniorer er næste gang.
+ANSWER: Næste DM for seniorer er DM Weekend i Sportscenter Herning, lørdag 7. – søndag 8. november, altså i weekenden [1]. Senior fristil starter lørdag kl. 13.00 og græsk-romersk kl. 14.00. Indvejning er kl. 08.00-08.30 [1]. Tilmeldingsfristen var 26. oktober, så nu koster det efteranmeldelsesgebyr [2]. Skriv til info@brydning.dk, hvis du vil med.
+
+── mixed-pudding (mixed) · brave 958 ms, 497 ms, 609 ms · first words 11.1 s · whole 11.1 s · $0.0835 · searches 3, reads 0, rounds 4 (Arla Protein pudding protein | Arla Protein pudding protein | Arla Protein pudding 200 g protein kcal) · web numbers 5 in passages, 3 not (40, 300, 175)
+Q: I had two Arla Protein puddings today. Look up their protein and tell me if I am on track for my target.
+ANSWER: Each Arla Protein pudding (200 g pot) has about 20 g protein and roughly 150 kcal. Arla lists 10 g protein per 100 g [1]. Two pots come to about 40 g protein and 300 kcal, and I've logged them. That's about 40 of your 215 g, with 175 g still to go. I can't say if you're on track yet, because nothing else is logged today. Your 28-day average is 215 g, but you hit the target on only 16 of 28 days. A protein-heavy lunch and dinner would close the gap.
+
+Did in the app: logged Arla Protein pudding, 2 pieces (estimate: 304 kcal, 40 g protein) · Undo
+DID: logged Arla Protein pudding, 2 pieces (estimate: 304 kcal, 40 g protein)
+
+── m-snickers (label) · brave 996 ms, 649 ms, 678 ms · first words 8.9 s · whole 8.9 s · $0.0822 · searches 3, reads 0, rounds 5 (Snickers Hi Protein bar calories per bar | Snickers Hi Protein bar 57g kcal protein Europe | dummy) · web numbers 6 in passages, 0 not ()
+Q: How many calories are in a Snickers Hi Protein bar?
+ANSWER: In Europe and Denmark, a 57 g Snickers Hi Protein bar has about 225–230 kcal and 19–20 g protein [4][6]. The US bars list 240 kcal (Original) and 250 kcal (Peanut Butter), both with 20 g protein [1][2]. Recipes differ by country, so check your wrapper. If you eat one, tell me and I'll log it.
+
+── m-skyr (label) · brave 1009 ms, 666 ms, 553 ms · first words 10.0 s · whole 10.0 s · $0.0583 · searches 3, reads 0, rounds 4 (Arla Skyr naturel protein pr. 100 g | Arla Skyr naturel 0,2% næringsindhold | Arla Skyr naturel protein pr. 100 g) · web numbers 5 in passages, 0 not ()
+Q: Hvor meget protein er der i Arla Skyr naturel pr. 100 g?
+ANSWER: Det afhænger af varianten. Arla Cheasy® Skyr naturel 0,2% har 10 g protein pr. 100 g (61 kcal) [1]. Arla Kløver® Skyr naturel 0,2%, som er laktosefri, har 11 g pr. 100 g (65 kcal) [2]. Tjek bægeret for at se, hvilken du har. Hvis du har spist en, kan jeg logge den for dig.
+
+── m-em-wrestling (event) · brave 993 ms, 736 ms, 516 ms · first words 13.3 s · whole 13.3 s · $0.0744 · searches 3, reads 0, rounds 5 (næste EM i brydning 2027 senior European Wrestling Championships | European Wrestling Championships 2026 Tirana dates | næste EM i brydning 2027 senior European Wrestling Championships) · web numbers 1 in passages, 0 not ()
+Q: Hvornår er det næste EM i brydning?
+ANSWER: Det næste senior-EM i brydning er i Budapest, Ungarn, den 5.–11. april 2027 [1]. Årets EM (2026) var i Tirana i april og er allerede overstået [4]. Datoerne kommer fra UWW's kalender, så tjek den, hvis du skal planlægge rejse. Skal du selv stille op? Så fortæl, hvornår vejningen er.
+
+SUMMARY {"firstWordsMedianMs":5066,"labelWholeMedianMs":6393,"braveMedianMs":609,"costMedian":0.036469999999999995,"costMax":0.0835452,"labelsOnePass":1,"labels":2,"modelStartedFirstWordsMedianMs":9993,"modelStartedSearched":3,"failed":[],"webNumbersUnsupported":["mixed-pudding:40","mixed-pudding:300","mixed-pudding:175"]}
+spent $0.3349 of $0.5

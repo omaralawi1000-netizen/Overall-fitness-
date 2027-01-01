@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { finalScore, readVerdict, gate, spearman, within, selfBias, shuffled, judgeBody, judgeMessage, judgeOne, fromCalibration, fromTranscript, transcriptPrint, POINTS, type Verdict } from '../../exam/judge/judge';
 import { CALIBRATION } from '../../exam/judge/calibration';
 import { toClaude, Ledger, PRICES, type GeminiReply } from '../../exam/providers';
+import './lasting-prices';
 
 // a Gemini judge whose price never runs out, so this test does not break when a real price reaches its date
 PRICES['gemini-test'] = { in: 2, out: 10, cacheRead: 0.1, search: 0.035, until: '9999-12-31' };

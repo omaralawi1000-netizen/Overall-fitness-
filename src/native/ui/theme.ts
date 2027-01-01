@@ -2,7 +2,8 @@
 // new look drops in by changing this file alone. It points at the home's look (home/look.ts, redesigned 6 Dec after
 // "Just do it the way you think would be beautiful"; not approved yet): the same white frost with a lit rim, the same
 // shadow, one colour per part of the day (DATA) and thin big numbers. Motion lives in ../../motion/tokens.ts.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import { DATA, F, INK, WALLPAPERS, type Ink, type Part, type Tone } from '../home/look';
 import { skyAt, type Sky } from '../home/brief';
 import { useNav } from '../nav';
@@ -12,9 +13,9 @@ export type { Ink, Part, Tone };
 
 /** Sizes in dp. */
 export const SIZE = {
-  /** the floating tab bar: its height and its gap above the phone's own bottom inset (DESIGN.md 7: 62 high, about 28
-   * above the screen's edge with the gesture bar) */
-  tabBar: 62, tabGap: 6,
+  /** the floating tab bar: its height, its gap above the phone's own bottom inset and at the sides. The home's page draws
+   * the same bar in the same place (home/page/home.js, `layout`), so change both */
+  tabBar: 60, tabGap: 14, barSide: 14,
   /** side margin of every page */
   side: 16,
   /** the page title before it shrinks into the bar at the top */
@@ -34,7 +35,7 @@ export const TYPE = {
   body: { fontFamily: F.regular, fontSize: 16, lineHeight: 22 },
   label: { fontFamily: F.medium, fontSize: 14, letterSpacing: -0.1 },
   small: { fontFamily: F.regular, fontSize: 13, lineHeight: 18 },
-  tab: { fontFamily: F.medium, fontSize: 12, letterSpacing: 0.06 },
+  tab: { fontFamily: F.medium, fontSize: 11, lineHeight: 13 },
   /** big numbers (40 and up) are thin; smaller ones use `body` with tabular-nums */
   number: { fontFamily: F.thin, fontVariant: ['tabular-nums' as const] },
 } as const;
@@ -50,22 +51,24 @@ export interface Look {
   veil: string;
   /** a card on the page: the backdrop is already blurred and still, so a card is a tinted fill, never a live blur */
   card: { fill: string; edge: string; shadow: string };
-  /** the floating bars (tab bar, toast, mini player): fuller than a card, since content scrolls under them */
-  bar: { fill: string; edge: string; shadow: string; active: string };
+  /** the floating bars (tab bar, toast, mini player): nearly full, since words scroll under them; `clear` over a still picture */
+  bar: { fill: string; clear: string; edge: string; shadow: string; active: string };
   /** what dims the app behind an open sheet */
   scrim: string;
   /** a sheet's own fill */
   sheet: string;
+  /** a word that takes something away, or says what went wrong: readable on this tone's cards and sheets */
+  danger: string;
 }
 
 /**
  * The floating bars' glass, by tone: the home's cool white by day, its smoked glass by night (6 Dec, so the tab bar
- * and the home's panes read as one material). Fuller than the home's panes, which sit on a blurred copy of the picture;
- * the bars float over moving content with nothing blurred behind them.
+ * and the home's panes read as one material). Nearly full: nothing is blurred behind them, and at 80 to 86 % a page's words
+ * read through and mixed with the bar's own (OnePlus, 23 Dec). A real blur under them comes with the shared glass.
  */
 const BAR: Record<Tone, Look['bar']> = {
-  light: { fill: 'rgba(246,248,255,0.86)', edge: 'inset 0px 1px 0px rgba(255,255,255,1), inset 0px 0px 0px 1px rgba(255,255,255,0.5)', shadow: '0px 18px 40px -10px rgba(18,26,56,0.32), 0px 2px 8px rgba(18,26,56,0.08)', active: 'rgba(18,26,46,0.08)' },
-  dark: { fill: 'rgba(16,18,28,0.80)', edge: 'inset 0px 1px 0px rgba(255,255,255,0.30), inset 0px 0px 0px 1px rgba(255,255,255,0.10)', shadow: '0px 18px 40px -10px rgba(2,2,14,0.6), 0px 2px 8px rgba(2,2,14,0.2)', active: 'rgba(255,255,255,0.14)' },
+  light: { fill: 'rgba(246,248,255,0.96)', clear: 'rgba(246,248,255,0.86)', edge: 'inset 0px 1px 0px rgba(255,255,255,1), inset 0px 0px 0px 1px rgba(255,255,255,0.5)', shadow: '0px 18px 40px -10px rgba(18,26,56,0.32), 0px 2px 8px rgba(18,26,56,0.08)', active: 'rgba(18,26,46,0.08)' },
+  dark: { fill: 'rgba(16,18,28,0.96)', clear: 'rgba(16,18,28,0.80)', edge: 'inset 0px 1px 0px rgba(255,255,255,0.30), inset 0px 0px 0px 1px rgba(255,255,255,0.10)', shadow: '0px 18px 40px -10px rgba(2,2,14,0.6), 0px 2px 8px rgba(2,2,14,0.2)', active: 'rgba(255,255,255,0.14)' },
 };
 
 // The home decides its glass from what is behind it (his Places picture can be dark at dusk while the hour says day),
@@ -125,15 +128,32 @@ function lookFor(sky: Sky): Look {
     bar: BAR[w.tone],
     scrim: light ? 'rgba(10,14,30,0.32)' : 'rgba(0,0,0,0.5)',
     sheet: light ? '#F4F6FC' : '#211B4E',
+    danger: light ? '#C2372E' : '#FF9A94',
   };
 }
 
-/** The look of this hour (the wallpaper follows the time of day), checked again every few minutes. */
+// One hour for the whole app. Each piece asked its own clock when it appeared, so a workout begun at 17:00 had the evening's
+// white numbers on the day's pale picture, which was drawn a few minutes before (OnePlus, 23 Dec). Now everything turns in one go.
+let sky: Sky = skyAt(new Date().getHours());
+const skyListeners = new Set<() => void>();
+let turn: ReturnType<typeof setTimeout> | undefined;
+function readSky() {
+  const now = new Date(), next = skyAt(now.getHours());
+  clearTimeout(turn);
+  turn = skyListeners.size ? setTimeout(readSky, 3_600_050 - (now.getMinutes() * 60 + now.getSeconds()) * 1000) : undefined;
+  if (next === sky) return;
+  sky = next;
+  skyListeners.forEach((l) => l());
+}
+// the phone may have slept past the hour, or its clock was set
+AppState.addEventListener('change', (state) => { if (state === 'active') readSky(); });
+function subscribeSky(l: () => void) {
+  skyListeners.add(l);
+  if (skyListeners.size === 1) readSky();
+  return () => { skyListeners.delete(l); };
+}
+
+/** The look of this hour (the wallpaper follows the time of day), the same for every part of the app at every moment. */
 export function useLook(): Look {
-  const [sky, setSky] = useState<Sky>(() => skyAt(new Date().getHours()));
-  useEffect(() => {
-    const t = setInterval(() => setSky(skyAt(new Date().getHours())), 5 * 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return lookFor(sky);
+  return lookFor(useSyncExternalStore(subscribeSky, () => sky));
 }

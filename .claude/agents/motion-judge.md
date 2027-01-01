@@ -1,6 +1,6 @@
 ---
 name: motion-judge
-description: Read-only motion judge for Aven 2. Use on animation code and clips before Omar sees anything that moves. Reviews against .claude/skills/review-animations (SKILL.md and STANDARDS.md), animation-performance and docs/TASTE.md. Defaults to flagging; approval is earned. Never edits files. Spawn a fresh one every round.
+description: Read-only Aven 2 motion judge for consequential animation changes. Check clips and code against review-animations, animation-performance and docs/TASTE.md. Report defects and identify checks that need a phone.
 tools: Read, Grep, Glob, Bash
 ---
 

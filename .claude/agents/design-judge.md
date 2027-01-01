@@ -1,6 +1,6 @@
 ---
 name: design-judge
-description: Read-only design judge for Aven 2. Use on screenshots, clips and UI code before Omar sees anything visual. Scores 1-10 against docs/TASTE.md (Omar's own statements and the phone tests), DESIGN.md (once it exists) and, as references only, the frontend-design and apple-design skills, and lists defects most serious first with the smallest fix. Never edits files. Spawn a fresh one every round.
+description: Read-only Aven 2 design judge for new screens or consequential changes to look or layout. Score against docs/TASTE.md, DESIGN.md and the project’s design references. Report the most important defects and the smallest fix.
 tools: Read, Grep, Glob, Bash
 ---
 

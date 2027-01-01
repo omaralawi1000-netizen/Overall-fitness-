@@ -29,6 +29,8 @@ export type Provider = 'anthropic' | 'openai' | 'google';
 /** full: the 40-bullet rulebook (COACH_RULES); short: the 16-bullet one (LIGHT_RULES), the same acting, showing, safety,
  * untrusted-input and voice lines without the answer-style bullets */
 export type Rulebook = 'full' | 'short';
+/** the cause of an answer that failed because nothing got through */
+export const OFFLINE = 'offline';
 export type Effort = 'low' | 'medium' | 'high';
 
 /** One line this model gets after its rulebook, for a failure measured on it alone. */
@@ -115,6 +117,12 @@ export const COACH_BRAINS: Record<Tier, string> = {
   deep: 'claude-sonnet-5-5',
   big: 'claude-opus-5-5',
 };
+
+/** The silent food helper (quick-log.ts): not a brain, it never says a word to anybody. The one model that answers without
+ * thinking first, which is what makes it quick. */
+/** how an answer of the helper's is marked, next to 'on-device' and the brains' own names */
+export const FOOD_HELPER = 'food-helper';
+export const QUICK_LOG_MODEL = 'claude-sonnet-5-5';
 
 export function brain(model: string, list: Brain[] = BRAINS): Brain {
   const b = list.find((x) => x.model === model);

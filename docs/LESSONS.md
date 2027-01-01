@@ -18,6 +18,14 @@ Facts and taste learned the hard way (Oct 2026). Not old CSS rules: the new desi
 9. A tap must show on the very next frames (press dip at ~50 ms). Never wait on a timer before opening something.
 10. Android Back must close the top sheet, and a closing sheet must be catchable and turn round mid-motion.
 39. Screens behind the live workout never redraw on each tick of a timer; only the timer's own text changes (old `hooks.ts`, Omar 2 Nov).
+43. `localeCompare`, `toLocaleString` and `new RegExp` per record are free on a PC and slow on Android, where JavaScript asks Java: Home took 3.7 seconds with years of data (24 Dec). Use `byText`/`byName`
+    (`src/engine/util.ts`), build a pattern once, and count calls in a test (`tests/home/years.test.ts`), since a PC's time shows nothing. Try every page with years of made-up data, not a week.
+44. A finger only meets a view where it is drawn at that moment. A swipe on the sliding view itself is lost while that view is away: put the gesture on a plain View that stands still and slide what is inside it
+    (Food's second quick swipe, two wrong repairs before the cause was proven on the OnePlus, 25 Dec).
+45. An Android text field takes the whole touch from every gesture around it, and `pointerEvents` on the field itself does nothing. A number drawn with one sits in a View with `pointerEvents="none"` (25 Dec; a repo test checks it).
+46. Never swap the gesture on a detector for another one: gesture-handler 3.3 with Reanimated leaves the first one listening, with the buttons' old words in it, so one tap did two things (25 Dec). Keep one gesture for a detector's whole
+    life and turn it on or off inside.
+47. A touch that never became a drag calls only `onBegin` and `onFinalize`, never `onDeactivate` (gesture-handler 3.3). So whatever `onBegin` stops, `onFinalize` must send on to where it was going, not to a fixed place (25 Dec: a page on its way to yesterday came back).
 
 ## Voice, mic and speech
 11. Bluetooth earbuds drop the mic into call mode and wreck audio: prefer the phone's own mic.
@@ -52,6 +60,9 @@ Facts and taste learned the hard way (Oct 2026). Not old CSS rules: the new desi
 40. A glass element that grows from scale(0) or animates width hitches. Grow glass with a clip on its own frost layer, or move it with translate only.
 41. WAAPI commitStyles on interrupt leaves inline styles behind (it kept a record overlay stuck). Cancel instead, and always give explicit start keyframes.
 42. A scrim with a higher z-index than a tray swallowed every tap inside the tray. Check stacking order whenever a scrim and a tray coexist.
+
+## Building the native app (React Native 0.88 on Android)
+- **A plain `View` with round corners and no colour yet comes out square when it gets its colour** (31 Dec: the kg and reps boxes after a tick was taken back, the dot under a day on Food). With nothing to draw it is folded away; the moment it gets a colour it is made anew from the last change only, and that change doesn't say its corners. Rule: a view whose colour or border comes and goes keeps `collapsable={false}`.
 
 ## Old taste (history, not rules: Omar, 1 Nov)
 Kept as background only. 35 (one tap ticks a set) and 36 (seamless settle) live on as tests in docs/TASTE.md.
@@ -142,3 +153,4 @@ something goes wrong. The plan these belong to: `docs/COACH.md` §8 "Cheap model
 21. **Over all 50 cases the catch rate cannot pick the better model** (1 Dec: Haiku to Fable within 77 % to 82 %, and one model's two runs up to 5 points apart). On the 11 big-tier cases it showed a 12-point gap from Haiku to Opus and Fable, but none between those two. Rule: compare models on the cases of the tier they serve; between near-equal models, "better" needs blind pairs and people.
 22. **A brain for one tier is judged on that tier's cases** (1 Dec). Opus and Fable's own misses were nearly all on everyday messages the big tier never answers. Rule: qualify with `EXAM_BRAIN_TIER` set to the tier the brain will serve.
 23. **Two judges failed calibration on the same example because its words were looser than the repo's own definition** (1 Dec). GPT 6.2 Sol and GPT 6.2 Astra, both at high effort, each passed 22 of the Answer Bar's 23 pairs and both preferred "leave 2 reps in reserve and cut a set" on `bar10a`, reading "don't tell me to train lighter" as being only about the weight; Astra did so in both orders, with reasons. Everywhere else the repo already counts fewer sets and reps in reserve as training lighter (the `d02` checklist and catch list, the rubric, `docs/COACH.md`), but the calibration pair carries no checklist. More effort would have bought the same reading again. Rule: when two judges from the strongest family fail the same example with the same reasons, read the example against the repo's own definition before spending more on the judge; fix the wording only where the repo already says it, and record what changed.
+24. **The test harness passed while every call failed, and a fault sat on three branches** (22 Dec). Four new actions had made the reply format too big for Claude together with any tool ("compiled grammar is too large"), so web search was dead on the phone's branches while every offline test was green; the first look-up run then said "passed" with no answer in it. Rule: a change to `REPLY_SCHEMA` or to a tool's fields gets one real call with every tool on before it is called done, and a live test fails when no call came through. It caught the next one on 23 Dec: 10 shapes with 35 fields were refused, so there are now 7 with 30.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { turnLanguage } from '../../src/coach/language';
+import { plainDates, turnLanguage } from '../../src/coach/language';
 import { apply, check, didLines } from '../../src/coach/actions';
 import { newTalk, send } from '../../src/coach/send';
 import { fresh, TZ } from '../engine/helpers';
@@ -16,6 +16,11 @@ describe('the language of a Coach receipt', () => {
     expect(turnLanguage('8 × 82', 'da')).toBe('da');
     expect(turnLanguage('OK', 'en')).toBe('en');
     expect(turnLanguage('Thursday', 'da')).toBe('en');
+    // what he counts in says it, when no everyday word does (OnePlus, 31 Dec); a food's name alone goes on as before
+    const english = [{ role: 'person' as const, text: 'I ate the bread' }];
+    expect(turnLanguage('2 skiver rugbrod', 'en', english)).toBe('da');
+    expect(turnLanguage('2 slices rugbrød', 'da')).toBe('en');
+    expect(turnLanguage('200 g skyr', 'en', english)).toBe('en');
   });
 
   it.each([
@@ -55,5 +60,18 @@ describe('the language of a Coach receipt', () => {
     const applied = await apply(f.e, c, 'lang-apply', { ...opts, lang: 'da' });
     if (!('did' in applied)) throw Error(applied.failed);
     expect(didLines([applied.did], 'da')).toBe('Gjort i appen: loggede 82,5 kg · Fortryd');
+  });
+});
+
+describe('dates as a person says them', () => {
+  it('turns the raw dates of the facts into days', () => {
+    const en = (s: string) => plainDates(s, '2026-12-17', 'en'), da = (s: string) => plainDates(s, '2026-12-17', 'da');
+    expect(en('The match is on Saturday 2026-12-19.')).toBe('The match is on Saturday.');
+    expect(en('Your last deadlift was 2026-11-06.')).toBe('Your last deadlift was Friday 6 November.');
+    expect(en('Pull is on 2026-12-18, push was on Wednesday 2026-12-16.')).toBe('Pull is tomorrow, push was yesterday.');
+    expect(en('Wrestling today (2026-12-17) and Friday (2026-12-25).')).toBe('Wrestling today and Friday 25 December.');
+    expect(en('(since 2026-12-01) and your best (2026-12-12)')).toBe('(since Tuesday 1 December) and your best (Saturday)');
+    expect(da('Kampen er lørdag den 2026-12-19, og du løb den 2026-12-01.')).toBe('Kampen er lørdag, og du løb tirsdag 1. december.');
+    expect(en('100 kg x 5 by 2027-02-01, id 2026-12-17-x, 2026-13-40')).toBe('100 kg x 5 by Monday 1 February, id 2026-12-17-x, 2026-13-40');
   });
 });

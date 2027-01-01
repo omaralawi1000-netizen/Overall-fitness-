@@ -127,4 +127,52 @@ export function restorePast(k: Kept, text: string | undefined, msgsKey: string):
   return mergeIn(k, rows(list), rows(k.get<unknown>(msgsKey, [])));
 }
 
+/** What this phone's talk was before a file's came in, for the Undo of that file. */
+const BEFORE = 'a2:coach.before';
+interface Before { by: string; at: number; store: Record<string, unknown>; /** the file was taken back: `store` is the talk from it, for putting it back */ back?: true }
+/** The parts of the Coach's store that are the talk itself, and what they are on a phone without one. The rest (ratings, spend) is only filled in where there is none. */
+export interface TalkKeys { all: readonly string[]; msgs: string; talk: string; none: Record<string, unknown> }
+
+/**
+ * The Coach's store from a file. A talk of their own here is never written over: the file's comes in where there is none, or
+ * where there is only the first talk (`first`), which then goes to the old chats. The questions that one asked stay asked.
+ * Returns what happened to the talk; `mineKept`: the file's stayed out.
+ */
+export function talkIn(k: Kept, coach: Record<string, string>, keys: TalkKeys, o: { first: boolean; by: string; at: number }): 'in' | 'mineKept' {
+  const here = k.get<Live[]>(keys.msgs, []), theirs = rows(coach[keys.msgs] ? JSON.parse(coach[keys.msgs]) : []);
+  if (here.length && !(o.first && theirs.length && archive(k, here))) return 'mineKept';
+  const parts = Object.keys(keys.none), was = k.get<{ met?: object } | null>(keys.talk, null)?.met;
+  k.put(BEFORE, { by: o.by, at: o.at, store: Object.fromEntries(parts.map((p) => [p, k.get<unknown>(p, keys.none[p])])) } satisfies Before);
+  for (const p of keys.all) {
+    if (coach[p] === undefined || !(parts.includes(p) || k.get<unknown>(p, undefined) === undefined)) continue;
+    const v = JSON.parse(coach[p]) as { met?: object };
+    k.put(p, p === keys.talk && was && v && !v.met ? { ...v, met: { ...was, open: undefined, done: true } } : v);
+  }
+  return 'in';
+}
+/**
+ * The Undo of that file (`to` 'before'): the talk from before is back; and the file put back in (`to` 'file'): its talk is
+ * again. Not when they have written in the one that is there now since it came. True when they changed places.
+ */
+export function talkBack(k: Kept, by: string, msgsKey: string, to: 'before' | 'file', at: number): boolean {
+  const was = k.get<Before | null>(BEFORE, null);
+  if (was?.by !== by || !!was.back !== (to === 'file') || k.get<Live[]>(msgsKey, []).some((m) => m.role === 'me' && m.at > was.at)) return false;
+  const now = Object.fromEntries(Object.keys(was.store).map((p) => [p, k.get<unknown>(p, null)]));
+  for (const [p, v] of Object.entries(was.store)) k.put(p, v);
+  k.put(BEFORE, { by, at, store: now, ...(to === 'before' ? { back: true } : {}) } satisfies Before);
+  return true;
+}
+
+/**
+ * The talk in a backup, for the phone it is brought into: a restore brings the entries, not the changes that made them, so
+ * the Undo under an old answer has nothing to undo here. What it did stays on the card, marked `gone`, and the button goes.
+ */
+export async function withoutDeadUndo(coach: Record<string, string>, msgsKey: string, here: (actionId: string) => Promise<boolean>): Promise<Record<string, string>> {
+  let msgs: unknown;
+  try { msgs = JSON.parse(coach[msgsKey]); } catch { return coach; }
+  if (!Array.isArray(msgs)) return coach;
+  for (const m of msgs as { a?: { did?: { actionId: string; gone?: true }[] } }[]) for (const d of m?.a?.did ?? []) if (!await here(d.actionId)) d.gone = true;
+  return { ...coach, [msgsKey]: JSON.stringify(msgs) };
+}
+
 export { valid as isPast };

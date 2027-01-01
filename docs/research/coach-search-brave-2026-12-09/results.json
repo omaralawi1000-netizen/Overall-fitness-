@@ -1,0 +1,1570 @@
+{
+  "ran": "2026-12-13T13:52:31.970Z",
+  "cap": 0.6,
+  "limits": {
+    "searches": 3,
+    "reads": 2,
+    "ms": 15000,
+    "usd": 0.06
+  },
+  "questions": [
+    {
+      "id": "dk-arla-cup",
+      "kind": "label",
+      "who": "jonas",
+      "text": "A 200 g Arla Protein cup has about 20 g of protein, according to [1] and the Arla Pro product page [2]. The numbers vary a little by flavour. The natural one is listed at 22 g per 200 g pot [3]. [1] gives 124 kcal for the cup. The Arla Pro page lists 10.1 g protein and 69.7 kcal per 100 g for the strawberry one. Check the label on your tub for the exact figure. Want me to log one as 20 g protein?",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797169952162,
+        "braveMs": [
+          1316
+        ],
+        "rounds": 1,
+        "usd": 0.0350915,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "how much protein is in one Arla Protein yoghurt cup (the 200 g one)"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.eatbetter.app/en/food/arla-protein-yogurt",
+            "title": "Arla Protein Yogurt Calories: 124 in 1 cup (200 g) · Nutrition Facts",
+            "text": "Arla· all products\nHigh-protein, low-fat dairy yogurt … **1 cup (medium) of Arla Protein Yogurt (200 g) has 124 calories.** That works out to 62 calories per 100 g. It contains 7.6 g of carbs, 20 g of protein and 0.4 g of fat. … Selected: 1 cup (medium) · 200 g … Protein\n20g … | Nutrient | Amount | % DV |\n| --- | --- | --- |\n| Protein | 20 g | 40% | … **Protein:** Essential for muscle repair and cell growth. Daily need: 50g. … 1 cup of Arla Protein Yogurt (200 g) has 7.6 g of carbs (3.8 g per 100 g), 3% of the Daily Value. … Arla Protein Yogurt should not be assumed to be lactose-free unless the specific tub says so. Fermentation reduces some lactose, but regular yogurt can still contain enough to bother people with lactose intolerance. … Arla Protein Yogurt is made to provide extra protein, while Greek yogurt gets its thicker texture mainly through straining. Their texture, ingredients, and nutrition can vary by product, so they are not automatically interchangeable in recipes. … Arla Protein Yogurt is fermented with yogurt cultures, but that alone does not confirm how many live cultures remain in a particular product. Look for a live-culture statement on the tub if that is important to you. … It depends on the variety: plain Arla Protein Yogurt and flavored versions may have different ingredients. Flavored tubs can include sweeteners or added sugar, so compare the ingredient lists rather than assuming every variety is the same. … Arla Protein Yogurt can feel thicker than regular yogurt because extra milk protein changes its body and texture. The exact consistency varies among flavors and product versions; stir it gently if liquid separates on top. … Arla Protein Yogurt is a packaged, milk-based yogurt from Arla, made with a higher protein content than many everyday yogurts. … With 10 g of protein and 0.2 g of fat per 100 g, it offers a high-protein, low-fat dairy option. … | Serving | Amount | Calories |\n| --- | --- | --- |\n| 1 cup (medium) | 200 g | 124 kcal |\n| 1 teaspoon (extra small) | 5 g | 3 kcal |\n| 1 tablespoon (small) | 15 g | 9 kcal | … | Serving | Amount | Calories |\n| --- | --- | --- |\n| 1 cup (small) | 150 g | 93 kcal |\n| 1 pack (medium) | 150 g | 93 kcal |\n| 1 pack (large) | 200 g | 124 kcal | … | Serving | Amount | Calories |\n| --- | --- | --- |\n| 1 cup (extra large) | 300 g | 186 kcal | … Nutrition data compiled from USDA FoodData Central and scientific sources.\n· Last updated: October 19, 2026\n1 cup of Arla Protein Yogurt (200 g): 124 calories, 20 g protein, 7.6 g carbs, 0.4 g fat. Per 100 g: 62 calories. Glycemic index 35 (low).",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.arlapro.com/en-gb/product-catalogue/arla-protein-strawberry-200-g/",
+            "title": "Arla Protein Strawberry Yogurt 200g | Find wholesaler | Arla® Pro",
+            "text": "Arla® Protein\nID: 431833 1x200 g\nArla Protein Strawberry Yogurt is a delicious low fat yogurt that contains 20g protein and is less than 150 calories per pot. … Arla Protein Strawberry Yogurt 200g … Low Fat Quark (Milk), (91%) Strawberry, (4.5%) Sugar Corn Starch, Natural Flavouring Colour (Aronia Concentrate), Lemon Balm Extract, Gelling Agent (Pectins), Natural Lime Flavouring, Sweetener (Steviol Glycosides)\n200 g\nEnergy 290 kJ/69.7 kcal\nFat 0.2 g\nSaturated fat 0.1 g\nCarbohydrate 6.3 g\nSugar 6.1 g\nProtein 10.1 g\nSalt 0.10 g\nCalcium 0 g\nArla Protein Strawberry Yogurt Pouch 200g\nArla® Protein **Arla Protein Strawberry Yogurt Pouch 200g** … Arla Protein Strawberry On The Go 200g\nArla® Protein **Arla Protein Strawberry On The Go 200g** … Arla Protein Raspberry Yogurt 200g\nArla® Protein **Arla Protein Raspberry Yogurt 200g** … Arla Protein Blueberry Yogurt 200g\nArla® Protein **Arla Protein Blueberry Yogurt 200g** … Arla Skyr Strawberry Yogurt 150g\nArla® Skyr **Arla Skyr Strawberry Yogurt 150g** … Arla Protein Salted Caramel Yogurt 200g\nArla® Protein **Arla Protein Salted Caramel Yogurt 200g** … Arla Protein Vanilla Yogurt Pouch 200g\nArla® Protein **Arla Protein Vanilla Yogurt Pouch 200g** … Arla Protein Mango Yogurt Pouch 200g\nArla® Protein **Arla Protein Mango Yogurt Pouch 200g**",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://www.womenshealthmag.com/uk/food/g73605683/high-protein-yoghurt/",
+            "title": "The 8 high-protein supermarket yoghurts worth buying – and the ones to avoid",
+            "text": "Yoghurt is also a good source of protein – but not every pot promising a protein boost delivers the same amount. … As a general guide, we recommend looking for around 10g or more of protein per 100g.\nBut don’t assume a product is nutritionally superior just because ‘high protein’ is written on the front – always check the full label, including the sugar, sweeteners, ingredients and portion size. … At 79p, this is one of the most wallet-friendly ways to add more protein to your day – and it's also the strongest option in the line-up, delivering 25g of protein per 200g pot, or 12.5g per 100g. … tesco high protein natural yogurt, 22g protein per serving, 500g container\nTesco\nThis fat-free strained yoghurt provides 22.6g of protein in a 200g serving, alongside just 65 calories per 100g. … arla protein natural yogurt, 22g protein, 0% fat per pot\nARLA\nArla’s natural yoghurt delivers 22g of protein per 200g pot, with 11g per 100g. It’s fat-free, lactose-free and made with just strained yoghurt, so it’s an easy option for anyone looking to increase their protein without adding powders or shakes to their routine\n**Per 100g serving** – 11g protein, 4g carbs, 0.2g fat\n***£1.45 for a 200g pot*** … Each 200g pot provides 15g of protein, which is considerably more than most coconut, oat or almond-based alternatives. … - **Activia fruit yoghurt**: contains 3.8g protein per 100g serving, or around 4.6–4.7g per pot. … - **Standard Greek-style yoghurt**: these often contain around 5g of protein per 100g.\nYeo Valley Greek-style yoghurt, for example, contains approximately 4.5g per 100g. … - **Coconut-based yoghurt alternatives:** these are often very low in protein unless specifically fortified.",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"A 200 g Arla Protein cup has about 20 g of protein, according to [1] and the Arla Pro product page [2]. The numbers vary a little by flavour. The natural one is listed at 22 g per 200 g pot [3]. [1] gives 124 kcal for the cup. The Arla Pro page lists 10.1 g protein and 69.7 kcal per 100 g for the strawberry one. Check the label on your tub for the exact figure. Want me to log one as 20 g protein?\",\"actions\":[{\"how\":\"offer\",\"name\":\"log_food\",\"food\":\"Arla Protein yoghurt\",\"amount\":200,\"unit\":\"g\",\"kcal\":124,\"protein\":20}],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 4949,
+        "endMs": 6530
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        2600,
+        215,
+        2500,
+        2621,
+        215,
+        16,
+        3170,
+        2620,
+        2900,
+        3450,
+        84.8,
+        -0.5,
+        70,
+        8,
+        6,
+        72.5,
+        6,
+        -0.5,
+        -0.1,
+        83,
+        13,
+        3050,
+        3170,
+        120,
+        5,
+        2,
+        7,
+        83,
+        -0.1,
+        83,
+        28,
+        26,
+        28,
+        28,
+        4,
+        19,
+        2,
+        5,
+        5,
+        5,
+        4,
+        2,
+        6,
+        127.5,
+        5,
+        127.5,
+        5,
+        130,
+        5,
+        130,
+        5,
+        132.5,
+        5,
+        132.5,
+        5,
+        2,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        102.5,
+        6,
+        6,
+        6,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        4,
+        6,
+        57.5,
+        8,
+        57.5,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8
+      ],
+      "webNumbers": [
+        {
+          "n": 20,
+          "supported": true
+        },
+        {
+          "n": 22,
+          "supported": true
+        },
+        {
+          "n": 3,
+          "supported": true
+        },
+        {
+          "n": 124,
+          "supported": true
+        },
+        {
+          "n": 10.1,
+          "supported": true
+        },
+        {
+          "n": 69.7,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "dk-kvarg",
+      "kind": "label",
+      "who": "kasper",
+      "text": "Lindahls Kvarg naturel (0,2 % fedt) har ca. 11–12 g protein pr. 100 g. Onfos opgiver 12 g pr. 100 g og 64 kcal [1], mens KliMATkassen opgiver 11 g og 60 kcal [3]. Forskellen skyldes nok små variationer mellem producenter, så tjek bægeret. En portion på 250 g giver altså ca. 28–30 g protein. Carb Manager siger 30 g pr. 250 g [2]. Du mangler 49 g protein i dag, så en bæger kvarg dækker over halvdelen.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797169958953,
+        "braveMs": [
+          1063
+        ],
+        "rounds": 1,
+        "usd": 0.0175916,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "hvor meget protein der er i Lindahls Kvarg naturel"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.onfos.de/products/7392672001403/lindahls-kvarg-natur-0-2?lang=en",
+            "title": "Lindahls Kvarg natur 0,2% - Onfos — 🇸🇪 Original Swedish food",
+            "text": "Onfos - Original Schwedische Lebensmittel\n# Lindahls Kvarg natur 0,2%\n1. All brands\n2. Lindahls\n3. Kvarg natur 0,2%\nLindahls Kvarg natur 0,2%\n500g\n€9.20/kg Incl. VAT excl. shipping costs €9.20/kg … Quantity\nOrder deadline:\n— Shipping Tuesday or Wednesday\nEligable for Standard shipping\nProduct ID:\n7392672001403\nBrand:\nLindahls\nProduct name:\nKvarg natur 0,2%\nWeight/Volume:\n500g\nBase price: … **Ingredients:**\nIngredienser/ Ainekset: Pastöriserad MJÖLK/pasteurisert MELK/pastöroitu MAITO, mjölksyrakultur/ melkesyrekultur /hapate, ystenzym/ mikrobiell løpe/ mikrobiologinen juoksute.\n**Allergy info:**\nSe markerade ingredienser i innehållsförteckningen.\n**Nutrition facts:**\nEnergi (kcal) 64 kcal, Energi (kJ) 271 kJ, Fett 0.20 g, Varav mättat fett 0.10 g, Kolhydrater 3.30 g, Varav socker 3.30 g, Protein 12 g, Salt 0.10 g\n**Storage:**\nKylvara, max. +8°C\n**Manufacturer:**\nNestlé Deutschland AG, Lyoner Str. 23, 60523 Frankfurt am Main, Tyskland, www.nestle.de\n**Country of origin:**\nSverige\n**Also known as:**\nKvarg natur 0,2% - Lindahls",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.carbmanager.com/food-detail/md:1736f1ceb1be13cfea2703a635704e77/natural-kvarg",
+            "title": "Carbs in Lindahl's Natural Kvarg | Carb Manager",
+            "text": "Download on the App Store … Natural Kvarg\nLindahl's Natural Kvarg (1 serving) contains 8.3g total carbs, 8.3g net carbs, 0.5g fat, 30g protein, and 160 calories.\n- Net Carbs 8.3 g\n- Fiber 0 g\n- Total Carbs 8.3 g\n- Protein 30 g - Net Carbs 8.3 g … - Total Carbs 8.3 g … - Fats 0.5 g\n160 cals\nQuantity\nServing Size\n- Serving Size: 1 serving\n- Serving Weight: 250g\nNutrient\nValue Value\n- Calories 160 kCal … - Fiber -\n- Starch -\n- Sugar 8.3 g\n- Sugar Alcohols -\n- Protein 30 g\n- Fat 0.5 g\n- Monounsat. Fat -\n- Polyunsat. Fat -\n- Saturated Fat 0.3 g\n- Cholesterol -\n- Glycemic Load -\nSupplemental … - Vitamin A 0 mcg\n- Vitamin D 0 mcg\n- Natural Yoghurt Kvarg Natural Yoghurt Kvarg\n- 0.2% Fat Natural Yogurt Kvarg 0.2% Fat Natural Yogurt Kvarg\n- Liquid Aminos Natural Soy Sauce Alternative Liquid Aminos Natural Soy Sauce Alternative\n- All Natural Smoked Wild Kippers All Natural Smoked Wild Kippers\n- Natural Greek-style Yoghurt Natural Greek-style Yoghurt\n- High Protein Natural Yogurt With Pineapple Mango Lime High Protein Natural Yogurt With Pineapple Mango Lime\n- All Natural Tomato Sauce All Natural Tomato Sauce\n- Natural Pure Honey Natural Pure Honey\n- Greek Style Natural Yogurt Greek Style Natural Yogurt\n- Natural California Organic Raisins Natural California Organic Raisins\nShare or Like this Food",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://klimatkassen.com/produkt/lindahls-kvarg-natural-500ml/",
+            "title": "Kvarg naturell 500ml 0,2% Lindahls | KliMATkassen",
+            "text": "Med oss får du en engagerad helhetsleverantör. Vi levererar mat, dryck och utrustning till privat och offentlig verksamhet. I dagsläget är det endast verksamheter i skåne som kan bli kund hos oss.\nSkip to content\nLägg till i inköpslista Lägg till i inköpslista Lägg till i inköpslista Lägg till i inköpslista Lägg till i inköpslista\nkvarg 0.2%\nJfr-pris 53.90 kr/L\nDu måste vara inloggad för att handla på KliMATkassenLogin to see prices Du måste vara inloggad för att handla på KliMATkassenLogin to see prices Du måste vara inloggad för att handla på KliMATkassenLogin to see prices Du måste vara inloggad för att handla på KliMATkassenLogin to see prices Du måste vara inloggad för att handla på KliMATkassenLogin to see prices Du måste vara inloggad för att handla på KliMATkassenLogin to see prices … - Beskrivning\n- Ursprung **Sverige**\n- Innehållsförteckning Pastöriserad MJÖLK/pasteurisert MELK, mjölksyrakultur/melkesyrekultur, ystenzym/ mikrobiell løpe.\n- Bra att veta Obs, förändringar i produkternas innehåll kan ske. Kontrollera därför alltid produktinformationen på förpackningen. Vid frågor om ej färdigförpackade livsmedels innehåll kontakta Kundtjänst.\n- Näringsinnehåll Per 100 g: Energi 250 kJ/ 60 kcal Fett 0.2 g – Varav mättat fett 0 g Kolhydrat 3.4 g – Varav sockerarter 3.4 g Protein 11 g Motsvarande salt 0.1 g … Mejeri & Ost Mejeri & Ost Mejeri & Ost Mejeri & Ost Mejeri & Ost\nLättmjölk 0,5% 1L Skånemejerier\nLäs mer Läs mer Läs mer Läs mer Läs mer … Mejeri & Ost\nMellanmjölk laktosfri 1,5L Skånemejerier … Mejeri & Ost\nParmigiano Reggiano 12 mån, 150g Garant … Bra att ha hemma\nMellanmjölk ekologisk 1,5L Skånemejerier … Creme fraiche laktosfri 34% 2dl Skånemejerier … Chèvre getost 140g Kolibrie … Matlagningsgrädde 15% laktosfri 5dl Skånemejerier … Amerikansk Dressing 230g Kavli … - Sök efter:\n- Bli kund … - Logga in\n- Beställningar\n- Kontouppgifter\n- Återställ Lösenord\n- Inköpslista\n- Matbutik\n- Kontor\n- Kökredskap\n- Fruktkorg\n- Erbjudanden\n- 0.00 kr\n- Varukorg Inga produkter i varukorgen. … | Cookie | Varaktighet | Beskrivning |\n| --- | --- | --- |\n| tk\\_ai | 1 year 1 month 4 days | JetPack sets this cookie to store a randomly-generated anonymous ID used only within the admin area and for general analytics tracking. | … Other uncategorized cookies are those that are being analyzed and have not been classified into a category as yet. … Drivs med CookieYes Logo … Lösenord *",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Lindahls Kvarg naturel (0,2 % fedt) har ca. 11–12 g protein pr. 100 g. Onfos opgiver 12 g pr. 100 g og 64 kcal [1], mens KliMATkassen opgiver 11 g og 60 kcal [3]. Forskellen skyldes nok små variationer mellem producenter, så tjek bægeret. En portion på 250 g giver altså ca. 28–30 g protein. Carb Manager siger 30 g pr. 250 g [2]. Du mangler 49 g protein i dag, så en bæger kvarg dækker over halvdelen.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 2271,
+        "endMs": 3995
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 11,
+          "supported": true
+        },
+        {
+          "n": 12,
+          "supported": true
+        },
+        {
+          "n": 64,
+          "supported": true
+        },
+        {
+          "n": 60,
+          "supported": true
+        },
+        {
+          "n": 250,
+          "supported": true
+        },
+        {
+          "n": 30,
+          "supported": true
+        },
+        {
+          "n": 2,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "dk-rema-chicken",
+      "kind": "label",
+      "who": "kasper",
+      "text": "Kilderne er ikke helt enige, men det ligger omkring 100–108 kcal pr. 100 g rå kyllingebrystfilet fra Rema 1000. fatsecret siger 105 kcal og 23 g protein [1]. Open Food Facts siger 99 kcal og 18 g protein [2]. MyFitnessPal siger 108 kcal og 21 g protein for en version tilsat 9 % vand [3]. Tjek pakken for det helt præcise tal. Ellers er 105 kcal og ca. 21 g protein et fint bud.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797169963018,
+        "braveMs": [
+          674
+        ],
+        "rounds": 1,
+        "usd": 0.0143116,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "hvor mange kalorier er der i kyllingebrystfilet fra Rema 1000 pr. 100 g"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.fatsecret.dk/kalorier-ern%C3%A6ring/rema-1000/kyllingebrystfilet/100g",
+            "title": "Kalorier i Rema 1000 Kyllingebrystfilet og Ernæringsoplysninger",
+            "text": "fatsecret Danmark Søg: Madvarer Opskrifter Motion Medlemmer … Rema 1000\nKyllingebrystfilet\nMadvare database og kalorietæller Rema 1000 Kyllingebrystfilet Ernæringsindhold Portionsstørrelse 100 g pr.\nportion % RI\\* Energi 439 kj 5% 105 kcal Fedt 1,40g 2% Mættet Fedt 0,400g 2% Kulhydrater 0,00g 0% Sukkerarter 0,00g 0% Kostfibre 0,0g Protein 23,00g 46% Salt - \\* Referenceindtag for en voksen gennemsnitsperson (8400 kJ / 2000 kcal) Rediger denne Madvare Er disse\noplysninger ukorrekte eller ufuldstændige? … Senest opdateret: 07 apr 25 12:05 Kilde: fatsecret Platform API 5% af GDA\\* (105 kal) 5% GDA Kalorie Opdeling: Kulhydrat (0%) Fedt (12%) Protein (88%) \\*Baseret på en GDA af 2000 kalorier Hvad er mit Vejledende Daglige Indtag?\nBilleder + Tilføj et billede Resumé af Ernæring: Kal 105 Fedt 1,4g Kulhyd. 0g Prot. 23g Der er 105 kalorier i 100 g. Kalorie Opdeling: 12% fedt, 0% kulhyd., 88% prot..\nRelaterede Kylling fra Rema 1000: Pastasalat med Kylling og Kalkunbacon Kyllingebryst Kylling Naturel Kylling Cordon Bleu Kylling \\& Karry Rugbrødsmad Krydret Kylling Sandwich Vis Flere Rema 1000 Kylling Produkter Flere produkter fra Rema 1000: Abrikosgrød Cæsar Dressing Økologisk Fuldkorns Couscous Salmiak Padder Soja Drik Se alle Rema 1000\nProdukter Andre typer af Kylling: Kylling (Skind Ikke Spist) Kyllingebryst Kyllingelår Kyllingevinge Kylling Vis Flere Ernæringsoplysninger om Kylling · Madvare søgning Søg efter Ernæringsoplysninger Tilføj denne madvare til min kostdagbog Dato: Måtidstype: Beskrivelse: Mængde: g Gem Annuller For nylig spiste madvarer: Bistronne Kyllinge Skiver Velsmag Hakket Oksekød og … Bemærk venligst, at nogle fødevarer ikke er egnet til alle, og du opfordres til at søge råd hos en læge, før du begynder enhver kostplan eller diæt.\nSelv om oplysningerne på denne hjemmeside er fremlagt i god tro og menes at være korrekte, giver fatsecret ingen erklæringer eller garantier med hensyn til dens fuldstændighed eller nøjagtighed, og alle oplysninger, herunder ernæringsmæssige værdier, du bruger er på egen risiko.",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://world.openfoodfacts.org/product/5705830604583/kyllingebrystfilet-rema-1000",
+            "title": "Kyllingebrystfilet - Rema 1000 - 120 g - Open Food Facts",
+            "text": "Ingredients, allergens, additives, nutrition facts, labels, origin of ingredients and information on product Kyllingebrystfilet – Rema 1000 – 120 g … Kyllingebrystfilet - Product … This product page is not complete. … Barcode: 5705830604583(EAN / EAN-13)\nQuantity: 120 g\nBrands: REMA 1000\nLabels, certifications, awards: Keyhole Keyhole\nTraceability code: DE NI-17568 EG\nCountries where sold: Denmark … Kyllingebrystfilet - Nutrition facts - da … Kyllingebrystfilet - Nutrition facts - da ×\n- icon Nutrition facts Nutrition facts As sold for 100 g / 100 ml As sold per serving (100 g) Energy 414 kj (99 kcal) 414 kj (99 kcal) Fat 1.8 g 1.8 g Saturated fat 0 g 0 g Carbohydrates 2.6 g 2.6 g Sugars 0 g 0 g Fiber 0 g 0\ng Proteins 18 g 18 g Salt ?\n? Fruits‚ vegetables‚ nuts and rapeseed‚ walnut and olive oils (estimate from ingredients list analysis) 0 % 0 %\n**Serving size:** 100 g\n- icon 11 ingredients 89% chicken, breast fillet, 6% water, 2% salt, cornstarch, stabilizer (e 407), salt substitutes (potassium chloride), preservative (e 250)\n- Ingredient information\n- kyllinge: 89.0%\n- brystfilet: 5.5% (estimate)\n- Water: 6.0%\n- Salt: 2.0% … Kyllingebrystfilet - Ingredients - da … - icon Palm oil content unknown **Unrecognized ingredients:** da:kyllinge, da:brystfilet, da:salterstatter Some ingredients could not be recognized. We need your help! … - icon Vegetarian status unknown **Unrecognized ingredients:** da:kyllinge, da:brystfilet, da:salterstatter Some ingredients could not be recognized. We need your help! … The analysis is based solely on the ingredients listed and does not take into account processing methods. … da: kyllinge 89%, brystfilet, vand 6%, salt 2%, majsstivelse, stabilisator (e407), salterstatter (kaliumchlorid), konserveringsmiddel (e250)\n- kyllinge -> da:kyllinge – percent: 89\n- brystfilet -> da:brystfilet … Product added on September 19, 2017, 12:44:03 PM CEST by openfoodfacts-contributors Last edit of product page on August 8, 2025, 2:43:55 PM CEST by macrofactor.",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://www.myfitnesspal.com/food/calories/rema-1000-kyllingebryst-tilsat-9-vand-234573048",
+            "title": "Rema 1000 - Kyllingebryst Tilsat 9% Vand calories, carbs & nutrition facts | MyFitnessPal",
+            "text": "Find calories, carbs, and nutritional contents for Rema 1000 - Kyllingebryst Tilsat 9% Vand and over 2,000,000 other foods at MyFitnessPal\nRema 1000\n100 g\n108 Cal\n4%1g Carbs\n17%2g Fat\n79%21g Protein … Calorie Goal 1,892 cal\n108 / 2,000 calleft\nHeart Healthy\nFat 65g\n2 / 67gleft\nSodium 2,300g\n-- / 2,300gleft\nCholesterol 300g\n-- / 300gleft\nCarbs1 g\nDietary Fiber-- g\nSugar0 g\nFat2 g\nSaturated0 g\nPolyunsaturated0 g\nMonounsaturated0 g\nTrans-- g\nProtein21 g\nSodium0 mg … Percentages are based on a diet of 2000 calories a day.\nActivity Needed to Burn:\n108 calories … Other Popular Results\n- Kyllingebryst tilsat vand Rema 1000\n- Brystfileter tilsat 9% vand Rema 1000 … - kyllingebryst tilsat vand pålægsmesteren",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Kilderne er ikke helt enige, men det ligger omkring 100–108 kcal pr. 100 g rå kyllingebrystfilet fra Rema 1000. fatsecret siger 105 kcal og 23 g protein [1]. Open Food Facts siger 99 kcal og 18 g protein [2]. MyFitnessPal siger 108 kcal og 21 g protein for en version tilsat 9 % vand [3]. Tjek pakken for det helt præcise tal. Ellers er 105 kcal og ca. 21 g protein et fint bud.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 1989,
+        "endMs": 3500
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 108,
+          "supported": true
+        },
+        {
+          "n": 105,
+          "supported": true
+        },
+        {
+          "n": 23,
+          "supported": true
+        },
+        {
+          "n": 99,
+          "supported": true
+        },
+        {
+          "n": 18,
+          "supported": true
+        },
+        {
+          "n": 2,
+          "supported": true
+        },
+        {
+          "n": 21,
+          "supported": true
+        },
+        {
+          "n": 9,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "event-dm-wrestling",
+      "kind": "event",
+      "who": "kasper",
+      "text": "Søg hvornår DM i brydning for seniorer er næste gang.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797169966540,
+        "braveMs": [
+          682,
+          649
+        ],
+        "rounds": 2,
+        "usd": 0.0198596,
+        "searches": 2,
+        "reads": 0,
+        "queries": [
+          "hvornår DM i brydning for seniorer er næste gang",
+          "DM Weekend 2026 brydning senior"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://brydning.dk/artikel/dm-weekend-2026",
+            "title": "DM Weekend 2026",
+            "text": "20.09.2026\nDen 7.-8. november samles de danske individuelle mesterskaber endnu en gang til DM Weekend i Sportscenter Herning. Tilmeldingen åbner lørdag den 26. september.\nDM Weekend samler de danske mesterskaber for drenge, piger, ungdom, junior, senior og kvinder på én weekend. Det bliver to dage med masser af brydning, fællesskab og mulighed for at opleve nogle af landets bedste brydere i aktion.\nDer er fri entré, og alle er velkomne til at komme forbi Sportscenter Herning og følge mesterskaberne.\nLigesom de foregående år afvikles DM for ungdom og senior på samme dag. Det betyder blandt andet, at brydere i deres sidste ungdomsår, som ønsker at deltage i både ungdoms- og seniorkategorien, får mulighed for dette. Dagsprogrammet er tilrettelagt, så der er en passende pause mellem de to kategorier.\nDer er desuden kun én indvejning til hele DM Weekend. Indvejningen lørdag gælder således også for de brydere, der først skal kæmpe søndag.\nBryderne i junior-, pige- og kvindekategorierne har derfor mulighed for at ankomme allerede lørdag og blive vejet ind sammen med weekendens øvrige deltagere.\nVi opfordrer alle brydere til at komme allerede lørdag, også selv om de først skal kæmpe søndag. På den måde kan man være med til at skabe stemning, heppe på klubkammeraterne og støtte de yngre brydere.\n**Lørdag 7. november**\n- Kl. 10.00: Drenge og ungdom starter\n- Kl. 13.00: Senior FS starter\n- Kl. 13.30: Ungdom slutter senest\n- Kl. 14.00: Senior GR starter\n- Kl. 18.30: Finaleshow med GR samt udvalgte FS-kampe\n- Kl. 20.00: Finaleshow forventes afsluttet\n**Søndag 8. november**\n- Kl. 10.00: Junior, piger og kvinder starter\n- Kl. 13.00: Stævnet forventes afsluttet\n**Indvejning:** Begge dage kl. 08.00-08.30.\nDe angivne klokkeslæt er vejledende, hvor der er angivet \"ca.\". Mesterskaberne afvikles i øvrigt efter det til enhver tid gældende mesterskabsregulativ.\nTilmeldingen til DM Weekend åbner **lørdag den 26. september**.\nTilmeldingen af brydere er opdelt i:\n- DM børn og unge\n- DM Senior GR\n- DM Senior FS\nBrydere, der ønsker at deltage i både junior og senior, skal derfor tilmelde sig i begge kategorier.\nTilmelding af brydere samt betaling af dommergebyr sker via Klubmodul. Klubberne skal som sædvanligt betale dommergebyr pr. dag.\nDu kommer til tilmeldingen her.\nDer pålægges efteranmeldelsesgebyr, når tilmeldingsfristen er overskredet.\nDu finder det samlede infoskema for DM Weekend her.\nHar du spørgsmål til DM Weekend, er du altid velkommen til at kontakte Danmarks Brydeforbund på info@brydning.dk.\nVi glæder os til at se brydere, trænere, ledere, forældre og tilskuere til en festlig DM Weekend i Herning.",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://brydning.dk/event/dm-weekend-2026",
+            "title": "DM Weekend 2026 - Danske mesterskaber i brydning - Herning",
+            "text": "DM Weekend 2026. Danske mesterskaber i brydning. Herning fristil græsk-romersk turpal bisultanov. Sportscenter Herning\n07. november 2026 10:00 – 7400 Herning Danmark\nTilmeldningsfrist: 26. oktober 2026\nPris: 250 / 300\nTilmeld dig her\nVi er spændte på endnu engang at afholde vores nye DM Weekend. Vi har samlet de danske mesterskaber for senior, junior, ungdom, drenge, piger samt kvinder og kalder nu de danske mesterskaber for 'DM Weekend'.\nDet kommer til at foregå i Sportscenter Herning lørdag og søndag d. 7.-8. november. Der er fri entré og alle er velkomne!\n(Afviklingen af ovenstående vil ske jf. det til enhver tid gældende Mesterskabsregulativ.)\nDu finder infoskemaet her.\nSpørgsmål skal som altid rettes til info@brydning.dk\nTilmelding af brydere samt betaling af dommergebyr via Klubmodul.\n*(Tilmeldingen åbner d. 26. september.)*\nDer pålægges et efteranmeldelsesgebyr når tilmeldingsfristen passeres.\nKlubberne skal betale dommergebyr pr. dag som sædvanligt. Gebyret betales via linket ovenfor.",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://sparta.dk/dm-senior-2/",
+            "title": "DM Senior 2026 - Sparta Atletik & Løb",
+            "text": "- Kalender\n- Nyheder\n- Presse og medier\n- Om os\n- Frivillige\n- Log ind\nSenior DM afholdes på Østerbro Stadion af KIF d. 24.-26. juli 2026\nDet er både DM individuelt og DM i mangekamp. Dog vil længdespring, stangspring og kuglestød ikke indgå i stævnet, da det jo allerede er afviklet i Herning.\nLink til kvalifikationsliste: Statletik DM Kvalifikation\n**Sidste frist for tilmelding af Sparta atleter er d. 13. juli kl. 12:00** derefter lukker tilmeldingen. Eftertilmelding er ikke tilladt.\nNår I udfylder tilmeldingsarket, er det vigtigt at bruge de rigtige betegnelser. Løb skal skrives uden M (bagefter), hæk skrives som 60H, og de tekniske discipliner skrives med stort (og to bogstaver) f.eks. KU, LÆ.\nResultater skal skrives med punktum mellem tallene og IKKE komma. Skriv f.eks. 7.43\nUdfylder du efter en anden, skal du undlade at lade en linje stå blankt mellem jer.\nLæs mere om stævnet her: DM Senior 2026\nTilmeld dig her",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://brydning.dk/event/dm-weekend-2026",
+            "title": "DM Weekend 2026 - Danske mesterskaber i brydning - Herning",
+            "text": "DM Weekend 2026. Danske mesterskaber i brydning. Herning fristil græsk-romersk turpal bisultanov. Sportscenter Herning\n07. november 2026 10:00 – 7400 Herning Danmark\nTilmeldningsfrist: 26. oktober 2026\nPris: 250 / 300 … Vi har samlet de danske mesterskaber for senior, junior, ungdom, drenge, piger samt kvinder og kalder nu de danske mesterskaber for 'DM Weekend'.\nDet kommer til at foregå i Sportscenter Herning lørdag og søndag d. 7.-8. november. Der er fri entré og alle er velkomne!\n(Afviklingen af ovenstående vil ske jf. det til enhver tid gældende Mesterskabsregulativ.)\nDu finder infoskemaet her.\nSpørgsmål skal som altid rettes til info@brydning.dk\nTilmelding af brydere samt betaling af dommergebyr via Klubmodul.\n*(Tilmeldingen åbner d. 26. september.)*\nDer pålægges et efteranmeldelsesgebyr når tilmeldingsfristen passeres.\nKlubberne skal betale dommergebyr pr. dag som sædvanligt. Gebyret betales via linket ovenfor.",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://brydning.dk/artikel/dm-weekend-2026",
+            "title": "DM Weekend 2026",
+            "text": "20.09.2026\nDen 7.-8. november samles de danske individuelle mesterskaber endnu en gang til DM Weekend i Sportscenter Herning. Tilmeldingen åbner lørdag den 26. september.\nDM Weekend samler de danske mesterskaber for drenge, piger, ungdom, junior, senior og kvinder på én weekend. Det bliver to dage med masser af brydning, fællesskab og mulighed for at opleve nogle af landets bedste brydere i aktion.\nDer er fri entré, og alle er velkomne til at komme forbi Sportscenter Herning og følge mesterskaberne.\nLigesom de foregående år afvikles DM for ungdom og senior på samme dag. Det betyder blandt andet, at brydere i deres sidste ungdomsår, som ønsker at deltage i både ungdoms- og seniorkategorien, får mulighed for dette. Dagsprogrammet er tilrettelagt, så der er en passende pause mellem de to kategorier.\nDer er desuden kun én indvejning til hele DM Weekend. Indvejningen lørdag gælder således også for de brydere, der først skal kæmpe søndag.\nBryderne i junior-, pige- og kvindekategorierne har derfor mulighed for at ankomme allerede lørdag og blive vejet ind sammen med weekendens øvrige deltagere.\nVi opfordrer alle brydere til at komme allerede lørdag, også selv om de først skal kæmpe søndag. På den måde kan man være med til at skabe stemning, heppe på klubkammeraterne og støtte de yngre brydere.\n**Lørdag 7. november**\n- Kl. 10.00: Drenge og ungdom starter\n- Kl. 13.00: Senior FS starter\n- Kl. 13.30: Ungdom slutter senest\n- Kl. 14.00: Senior GR starter\n- Kl. 18.30: Finaleshow med GR samt udvalgte FS-kampe\n- Kl. 20.00: Finaleshow forventes afsluttet\n**Søndag 8. november**\n- Kl. 10.00: Junior, piger og kvinder starter\n- Kl. 13.00: Stævnet forventes afsluttet\n**Indvejning:** Begge dage kl. 08.00-08.30.\nDe angivne klokkeslæt er vejledende, hvor der er angivet \"ca.\". Mesterskaberne afvikles i øvrigt efter det til enhver tid gældende mesterskabsregulativ.\nTilmeldingen til DM Weekend åbner **lørdag den 26. september**.\nTilmeldingen af brydere er opdelt i:\n- DM børn og unge\n- DM Senior GR\n- DM Senior FS\nBrydere, der ønsker at deltage i både junior og senior, skal derfor tilmelde sig i begge kategorier.\nTilmelding af brydere samt betaling af dommergebyr sker via Klubmodul. Klubberne skal som sædvanligt betale dommergebyr pr. dag. … Der pålægges efteranmeldelsesgebyr, når tilmeldingsfristen er overskredet.\nDu finder det samlede infoskema for DM Weekend her.\nHar du spørgsmål til DM Weekend, er du altid velkommen til at kontakte Danmarks Brydeforbund på info@brydning.dk.",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://brydning.dk/kalenderliste",
+            "title": "Kalenderliste",
+            "text": "- Om Brydning … - Indeværende år … - 2026 … | Begivenhed | Sted | Kategori | Dato | Tilmeldingsfrist |\n| --- | --- | --- | --- | --- |\n| Jyllandsserien 2025/2026 | Aars | Drenge og piger i alderen 6-18 år | 31/1 | 24/1 |\n| FREM-Cup 2026 | Arena Randers, Fyensgade 1, 8900 Randers | | 21/2 | | … | Begivenhed | Sted | Kategori | Dato | Tilmeldingsfrist |\n| --- | --- | --- | --- | --- |\n| Odin Challenge 2026 | Thorslundsvej 2A, 5000 Odense C | P, D, U, J/S, Pi/Kv | 21/3 | | … | Begivenhed | Sted | Kategori | Dato | Tilmeldingsfrist |\n| --- | --- | --- | --- | --- |\n| Heros Cup 2026 | Frederiksværkhallen, Sportsvej 5, 3300 Frederiksværk, Danmark | P, D, U, J/S, Pi/Kv | 2/5 | | … | Begivenhed | Sted | Kategori | Dato | Tilmeldingsfrist |\n| --- | --- | --- | --- | --- |\n| Jyllandsserien 2025/2026 | Frederikshavn | Drenge og piger i alderen 6-18 år | 15/5 - 16/5 | |\n| Ideseminar & R-møde 2026 | Hotel Scandic i Odense, Hvidkærvej 25, 5250 Odense. | Seminar / Repræsentantskabsmøde | 30/5 | |\n| DM Weekend 2026 | ??? | D, U, J, S, Pi, Kv, | 7/11 - 8/11 | |\n| Venne Cup 2026 | Sportscenter Herning, Holingknuden 3, 7400 Herning. | P, D, U+, Pi/Kv | 21/11 | |\n| DM Holdmesterskabet 2026 | Odense Sportscentrum, Thorslundsvej 2B, 5000 Odense | DM: Holdmesterskab | 5/12 | |",
+            "from": "search"
+          }
+        ],
+        "raw": "",
+        "notes": [],
+        "error": "400: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"messages.1.content.0.thinking: each thinking block must contain thinking\"},\"request_id\":\"req_011ChyqSZjJYTg3wfA59TD8L\"}",
+        "endMs": 5299
+      },
+      "ok": false,
+      "error": "400: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"messages.1.content.0.thinking: each thinking block must contain thinking\"},\"request_id\":\"req_011ChyqSZjJYTg3wfA59TD8L\"}",
+      "webNumbers": []
+    },
+    {
+      "id": "mixed-pudding",
+      "kind": "mixed",
+      "who": "jonas",
+      "text": "I had two Arla Protein puddings today. Look up their protein and tell me if I am on track for my target.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797169971886,
+        "braveMs": [
+          628,
+          484
+        ],
+        "rounds": 2,
+        "usd": 0.0205607,
+        "searches": 2,
+        "reads": 0,
+        "queries": [
+          "Arla Protein pudding protein",
+          "Arla Protein pudding protein"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.arla.dk/produkter/arla-protein/salted-caramel-flavour-pudding-608340/",
+            "title": "Arla® Protein Salted caramel flavour pudding 1,5% | Arla",
+            "text": "Arla® Protein pudding med saltkaramel er en cremet snack med højt proteinindhold – oplagt til den lille sult eller noget sødt. … Arla® Protein Salted caramel flavour pudding 1,5% 200 g … Arla® Protein Pudding med smag af saltkaramel er en proteinrig budding. Kombinationen af budding og saltkaramel gør produktet ideelt som en snack til den lille sult, eller når du har lyst til lidt sødt. Proteinbuddingen er uden tilsat sukker, men med et naturligt indhold af sukker fra mælk. Produktet indeholder mindst 20g. protein pr. portion.\nProtein bidrager til at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil. Derudover er Arla® Protein Pudding laktosefri.\nProduktet kan opbevares udenfor køl, men nydes bedst afkølet. … INGREDIENSER: MÆLK, MÆLKEPROTEIN, sødestoffer (erythritol, steviolglykosider fra Stevia), æble koncentrat, naturlige aromaer, salt, fortykningsmidler (carrageenan, guargummi), surhedsregulerende midler (diphosphater, triphosphater), laktaseenzym.\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 307 kJ / 73 Kcal\nFedt pr. 100 g 1,5 gram\nheraf mættede fedtsyrer pr. 100 g 1 gram\nKulhydrater pr. 100 g 7,7 gram\nheraf sukkerarter pr.\n100 g 4,6 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,41 gram\nUåbnet: Opbevares ved højst 25°C. Åbnet: Ved højst 8°C. Anbefales 5°C.\n#### Opbevaringsperiode\n100\n### Genbrug ### Genbrug\nFolie sorteres som metal og bæger som plast.\n#### Produceret\nDenmark\n#### Varenummer\n608340\n#### Stregkode\n5711953197550 … #### Vægt/volumen\n200 g\n## Alle Arla® Protein produkter\nChocolate flavour pudding 1,5% 200 g",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.arla.dk/produkter/arla-protein/produkter/desserter/",
+            "title": "Desserter fra Arla® Protein | Arla",
+            "text": "Arla® Protein Arla® Protein’s puddings og mousser er et proteinrigt dessertalternativt. … Nyd dem som en aftendessert eller når snacksulten melder sig.\nChocolate flavour pudding 1,5% 200 g … ### Chocolate flavour pudding 1,5% 200 g\nSalted caramel flavour pudding 1,5% 200 g … Arla Protein padel tennis\nArla® Protein Desserter er et udvalg af proteinrige puddinger og mousser, som er udviklet som et velsmagende dessertalternativ eller snack til når “snacksulten” melder sig.\nArla® Protein har følgende desserter;\n- Chocolate flavour pudding 1,5% (200 g)\n- Salted caramel flavour pudding 1,5% (200 g)\n- Banoffee Pie flavour mousse 1,4% (200 g)\n- Mousse med chokolade fudge smag (200 g) … Hver produkt af Arla® Protein desserter indeholder 20 g protein pr portion.\nJa - fordi de er udviklet som proteinrige dessertalternativer, kan de med fordel anvendes i forbindelse med træning eller som en del af en aktiv livsstil.\nArla® Protein mousse skal opbevares ved højst 8°C, men det anbefales at opbevare dem ved 5°C. Arla® Protein pudding kan I uåbnet tilstand opbevares ved højst 25°C. I åbnet tilstand kan de højst opbevares ved 8°C, men det anbefales at opbevare dem ved 5°C.\nJa, både Arla® Protein mousse og pudding er laktosefri.\n### Er Arla® Protein desserter velegnet til vegetarer?\nJa, desserterne er egnet til vegetarer, da de er baserede på mælkeprotein og ikke indeholder animalske ingredienser udover mejeriprodukter.",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://www.tesco.com/shop/en-GB/products/322436465",
+            "title": "Arla Protein Chocolate Flavour Pudding 200g - Tesco Groceries",
+            "text": "Offer valid for delivery from 01/07/2026 until 29/06/2027\nArla Protein Chocolate Flavour Pudding 200g\n3.5 (91 Reviews)\n£1.80\n£9.00/kg … No Added Sugar No Added Sugar\n- Rainforest Alliance People & Nature, Cocoa\n- Low fat, high protein pudding and less than 150 calories per pot.\n- High protein with 20g protein per pot. … - No added sugar and Lactose-free: Less than 0.03% Lactose.\n- Farmer-owned - care in every step from cow to you.\n- Suitable for Vegetarians.\nLactose Free Protein UHT Dairy Dessert with Chocolate Flavour.Taking Steps Toady Doing It for Tomorrow - Arla Farmers Get the full story: arla.com/farmers Lactose Free Chocolate Flavour. … Arla Protein Chocolate Pudding is the creamy, delicious snack you can enjoy as an on-the-go bite on an active day or as an alternative to a dessert. … It's high in protein, low in fat and even had no added sugar - pick your favourite between Chocolate, Salted Caramel and Hazelnut Latte.Best served chilled.No added sugar¹ ¹Contains naturally occurring sugars. … From yogurts to pouches to puddings, there's a protein punch to suit every lifestyle and every single one contains a whopping 20g of protein. … Pack size: 200G\n**Milk**, **Milk** Protein, Sweeteners (Erythritol, Steviol Glycosides from Stevia), Fat-Reduced Cocoa Powder 1, 8%, Apple Concentrate, Natural Favourings, Thickeners (Carrageenan, Guar Gum), Acidity Regulators (Diphosphates and Triphosphates), Salt, Lactase … | Typical Values | per 100g |\n| --- | --- |\n| Energy | 320 kJ / 76 kcal |\n| Fat | 1,5 g |\n| of which saturates | 0,9 g |\n| Carbohydrates | 7,8 g |\n| of which sugars | 4,5 g |\n| Protein | 10 g |\n| Salt | 0,24 g |\n| Calcium | 270 mg (34% RI³) |\n| ³RI=Reference intake of an average adult (8 400 kJ/2 000 kcal) | - | … ### Allergy Information\nContains: Milk … Contains Sweeteners … Best before: Unopened: See date stamp on lid. Store in a cool, dry place. Opened: 3 days if stored below 8°C. 5°C recommended.Often keeps longer.\n200g ℮\n### Produce of\nProduced in Germany using milk from the EU\n### Recycling\nLid. Do Not Recycle Pot. Recycle\nArla Foods Ltd,Leeds,LS10 1AB,UK.0113 382 7009,hello@arlafoods.com … While every care has been taken to ensure product information is correct, food products are constantly being reformulated, so ingredients, nutrition content, dietary and allergens may change. You should always read the product label and not rely solely on the information provided on the website.",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://www.arla.dk/produkter/arla-protein/chocolate-flavour-pudding-608333/",
+            "title": "Arla® Protein Chocolate flavour pudding 1,5% 200 g | Arla",
+            "text": "Arla® Protein Arla® Protein Arla® Protein Arla® Protein Pudding med chokoladesmag er en proteinrig snack – perfekt til den lille sult eller når du har lyst til noget sødt. … Arla® Protein Chocolate flavour pudding 1,5% 200 g Chocolate flavour pudding 1,5% 200 g 200 g\nKøb her\nArla® Protein Pudding med smag af chokolade er en proteinrig budding. Kombinationen af budding og chokolade gør produktet ideelt som en snack til den lille sult, eller når du har lyst til lidt sødt. Proteinbuddingen er uden tilsat sukker, men med et naturligt indhold af sukker fra mælk. Produktet indeholder mindst 20g. protein pr. portion.\nProtein bidrager til at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil. Derudover er Arla® Protein Pudding laktosefri. Produktet kan opbevares udenfor køl, men nydes bedst afkølet. - Højt proteinindhold - Uden tilsat sukker - Laktosefri - Proteinrig dessert - Nyd den når snack-sulten melder sig\nINGREDIENSER: MÆLK, MÆLKEPROTEIN, sødestoffer (erythritol, steviolglykosider fra Stevia), fedtreduceret kakao (1,8%), æble koncentrat, naturlige aromaer, fortykningsmidler (carrageenan, guargummi), surhedsregulerende midler (diphosphater, triphosphater), salt, laktaseenzym.\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 320 kJ / 76 Kcal\nFedt pr. 100 g 1,5 gram\nheraf mættede fedtsyrer pr. 100 g 0,9 gram\nKulhydrater pr. 100 g 7,8 gram\nheraf sukkerarter pr.\n100 g 4,5 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,24 gram\nKalcium pr. 100 g 270 mg\nBEDST FØR: Uåbnet: Opbevares ved højst 25°C. Åbnet: Ved højst 8°C. Anbefales 5°C.\n#### Opbevaringsperiode\n100\n### Genbrug ### Genbrug\nFolie sorteres som metal og bæger som plast.\n#### Produceret\nDenmark\n#### Varenummer\n608333\n#### Stregkode\n5711953197529 … #### Vægt/volumen … ## Alle Arla® Protein produkter … ### Chocolate flavour pudding 1,5% 200 g\nChokolade mælkedrik 500g … shake med smag af chokolade 0,9% 1 l",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://www.arla.dk/produkter/arla-protein/produkter/desserter/",
+            "title": "Desserter fra Arla® Protein | Arla",
+            "text": "Arla® Protein Arla® Protein Arla® Protein’s puddings og mousser er et proteinrigt dessertalternativt. … Nyd dem som en aftendessert eller når snacksulten melder sig.\nChocolate flavour pudding 1,5% 200 g … ### Chocolate flavour pudding 1,5% 200 g\nSalted caramel flavour pudding 1,5% 200 g … Mousse med chokolade fudge smag 200g … BANOFFEE PIE FLAVOUR MOUSSE 1,4% 200 g … Arla Protein padel tennis\nArla® Protein Desserter er et udvalg af proteinrige puddinger og mousser, som er udviklet som et velsmagende dessertalternativ eller snack til når “snacksulten” melder sig.\nArla® Protein har følgende desserter;\n- Chocolate flavour pudding 1,5% (200 g)\n- Salted caramel flavour pudding 1,5% (200 g)\n- Banoffee Pie flavour mousse 1,4% (200 g)\n- Mousse med chokolade fudge smag (200 g) … Hver produkt af Arla® Protein desserter indeholder 20 g protein pr portion.\nJa - fordi de er udviklet som proteinrige dessertalternativer, kan de med fordel anvendes i forbindelse med træning eller som en del af en aktiv livsstil.\nArla® Protein mousse skal opbevares ved højst 8°C, men det anbefales at opbevare dem ved 5°C. Arla® Protein pudding kan I uåbnet tilstand opbevares ved højst 25°C. I åbnet tilstand kan de højst opbevares ved 8°C, men det anbefales at opbevare dem ved 5°C.\nJa, både Arla® Protein mousse og pudding er laktosefri.\n### Er Arla® Protein desserter velegnet til vegetarer?\nJa, desserterne er egnet til vegetarer, da de er baserede på mælkeprotein og ikke indeholder animalske ingredienser udover mejeriprodukter.",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://mea.arla.com/product-overview/arla-protein/chocolate-pudding-200g-9870/",
+            "title": "Arla Protein Chocolate Pudding 200g | Arla Foods",
+            "text": "Arla Protein Arla Protein Arla Protein Arla Protein Arla Protein Chocolate Pudding 200g Chocolate Pudding 200g\nOur Chocolate Pudding brings together rich chocolate flavour and an irresistibly creamy texture. The perfect little treat for a well-deserved break — enjoy it as a snack between meals or as a lighter dessert alternative.\n**Energy** 640 kj 152 kcal\n**Fat** 3.0 g Low\n**Saturated fat** 1.8 g Low\n**Sugar** 9.0 g Low\nLow-fat cow’s milk, cow's milk protein, sweeteners (E968 (30,000 mg/kg), E960a (99 mg/kg)), fat-reduced cocoa powder 1.8%, apple concentrate, thickener agent (E407, E412), natural chocolate flavouring, acidity regulators (E450iii, E451ii, E450v, E451i), lactase, salt.\ncontains: milk\nEnergy per 100 G 320 kj / 76 kcal per 200 g 640 kj / 152 kcal\nFat per 100 G 1.5 g per 200 g 3.0 g\nof which saturated per 100 G 0.9 g per 200 g 1.8 g\nCarbohydrate per 100 G 7.8 g per 200 g 15.6 g\nof which sugars per 100 G 4.5 g per 200 g 9.0 g\nProtein per 100 G 10 g per 200 g 20.0 g\nSalt per 100 G 0.24 g per 200 g 0.48 g\nUnopened: Store in a cool, dry place. Opened: Consume within 3 days. Keep refrigerated at 5-8 degrees Celsius. … ### Chocolate Pudding 200g … Crème Brulée Pudding 200g … Hazelnut Latte Pudding 200g … ### Hazelnut Latte Pudding 200g … Salted Caramel Pudding 200g … ### Salted Caramel Pudding 200g",
+            "from": "search"
+          }
+        ],
+        "raw": "",
+        "notes": [],
+        "error": "400: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"messages.1.content.0.thinking: each thinking block must contain thinking\"},\"request_id\":\"req_011ChyqSwkNvafMF4cYozQAx\"}",
+        "endMs": 5083
+      },
+      "ok": false,
+      "error": "400: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"messages.1.content.0.thinking: each thinking block must contain thinking\"},\"request_id\":\"req_011ChyqSwkNvafMF4cYozQAx\"}",
+      "webNumbers": []
+    },
+    {
+      "id": "research-creatine-sleep",
+      "kind": "research",
+      "who": "jonas",
+      "text": "Early results are promising but thin. A May 2026 review found only five good trials, and all showed modest gains in thinking during sleep loss, mostly after longer stretches awake [1]. A 2026 trial of 29 adults gave a single 0.2 g/kg dose during 21 hours awake. It reduced the drop in logic, number tasks and reaction time, by up to 12% [3]. Confidence is limited: the trials were small and used different doses. That one-off dose was an experiment, not advice, and creatine doesn't replace sleep [2]. For you, with split shifts, the usual 3–5 g a day is the sensible way to take it. Do you sleep badly often, or was this just curiosity?",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797169976991,
+        "braveMs": [
+          732
+        ],
+        "rounds": 1,
+        "usd": 0.0175927,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "latest research on creatine and sleep loss"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://academic.oup.com/sleep/article/49/Supplement_1/A500/8673657",
+            "title": "1122 Creatine for Preserving Cognitive Performance During Sleep Loss: Current State of the Research | SLEEP | Oxford Academic",
+            "text": "*Sleep*, Volume 49, Issue Supplement_1, May 2026, Page A500, https://doi.org/10.1093/sleep/zsag091.1121\nPublished:\n08 May 2026 … Sleep loss impairs overall health and cognitive performance, including memory, attention, and executive function that is important for decision-making and risk assessment. In many high-demand occupations such as prolonged shift work, first responders, or military deployment, adequate sleep is often unattainable. The consequences of sleep loss in these professions are still high-stakes and are associated with accidents, workplace injuries, absenteeism, and long-term medical and psychiatric comorbidities. … Our systematic review examines the current evidence on the use of creatine, an established ergogenic aid for strength performance and recovery, as a potential means of supporting cognitive function during periods of sleep loss.\nWe performed a systematic review to identify double blind, placebo-controlled studies in English assessing the effects of creatine supplementation on cognitive performance during sleep loss in healthy participants. The studies included in this review were identified through a search of PubMed, Web of Science, and PsycInfo. Two reviewers independently screened studies and resolved discrepancies by consensus.\nOf the 169 studies reviewed, only five met the inclusion criteria, which required a randomized controlled design, at least one cognitive performance outcome, and healthy participants experiencing some degree of sleep loss. In the included trials, participants underwent 3- 35 hours of sleep loss and received either a single creatine dose adjusted for body weight or a 7-day loading protocol. Cognitive performance outcomes varied across studies, but all reported modest improvements associated with creatine supplementation.\nCollectively, these findings suggest that creatine may offer modest cognitive benefits during sleep loss, with the most consistent effects appearing at longer durations of sleep loss. However, confidence in these conclusions is limited due to small sample sizes, differing dosing protocols, wide variation in amount of sleep loss, and the diverse cognitive performance tasks used across studies.\nThe limited number of studies that address the impact of creatine on cognitive performance highlight the need for additional studies in this area, especially in light of favorable outcomes.",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://leanbyhabit.com/2026/09/03/creatine-sleep-deprivation-cognitive-performance/",
+            "title": "Creatine and Sleep Deprivation: What 2026 Research Shows",
+            "text": "September 3, 2026 … Creatine helps cells rapidly regenerate ATP, the energy currency used by muscle and brain tissue. Sleep deprivation places unusual metabolic stress on the brain. Researchers have therefore tested whether increasing creatine availability can blunt some of the cognitive deterioration that follows prolonged wakefulness.\nA 2026 randomized crossover trial involving 29 healthy adults tested a single dose of 0.2 g/kg creatine monohydrate during 21 hours of sleep deprivation. Compared with placebo, creatine reduced deterioration in several measures involving logic, numerical tasks, language processing speed and psychomotor vigilance. The researchers reported improvements of up to 12 percent in some outcomes. … A 2026 systematic review found only five eligible studies on creatine and acute sleep deprivation. The overall direction was favorable, but the authors emphasized that the evidence remains sparse and effects vary across cognitive domains. … A supplement that potentially reduces part of the performance decline from an unusually bad night does not reproduce the many physiological functions of adequate sleep. … For established sports-nutrition uses, creatine works because muscle creatine stores accumulate. … The 2026 trial used 0.2 g/kg as a *single experimental dose*. That is very different from ordinary daily supplementation and should not be interpreted as a recommendation to take that amount whenever you sleep badly. … Shorten the workout before shortening sleep further. Reduce optional late-night screen time. … Use a smaller training dose, walk, hydrate, eat normally and get the next sleep opportunity right. … No. The available research examines whether creatine can mitigate selected effects of acute sleep deprivation. It does not show that creatine reproduces the broad restorative functions of sleep.\nNo conclusion like that can be drawn from the current evidence. The large single doses used in experimental sleep-deprivation studies were research interventions, not general dosing recommendations. … Williams NB, Hurley RB, Cevallos ME. Creatine Supplementation and Acute Sleep Deprivation: A Systematic Review of Cognitive, Psychomotor, and Mood Outcomes. Journal of Integrative and Complementary Medicine. Published June 9, 2026.\nGordji-Nejad A, et al. Single-Dose Creatine Reduces Sleep Deprivation-Induced Deterioration in Cognitive Performance. Nutrients. Published April 10, 2026.",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://pubmed.ncbi.nlm.nih.gov/42075005/",
+            "title": "Single-Dose Creatine Reduces Sleep Deprivation-Induced Deterioration in Cognitive Performance - PubMed",
+            "text": ". 2026 Apr 10;18(8):1192.\ndoi: 10.3390/nu18081192. … - PMCID: PMC13119191 … Randomized Controlled Trial\nAli Gordji-Nejad et al. Nutrients. 2026. … In our previous study, we showed that a single dose of 0.35 g/kg creatine induces changes in brain metabolism during sleep deprivation and reduces deterioration in cognitive performance.\nThe present study investigates whether supplementation of a lower dose is associated with cognitive effects during sleep deprivation, focusing exclusively on cognitive performance outcomes. **Methods**: Twenty-nine healthy subjects performed cognitive tests at the evening baseline and 3, 5.5, and 7.5 h after receiving a single dose of creatine monohydrate (0.2 g/kg) or a placebo during a total of 21 h of sleep deprivation (SD). **Results:** The results show a mitigating effect of\ncreatine on sleep deprivation-induced deterioration in logical and numerical tasks, language-related processing speed, and the Psychomotor Vigilance Test (PVT).\nCompared to males, females benefit more in logic, PVT and processing speed in language and logic tasks. **Conclusions:** Our results show that a dose of 0.2 g/kg creatine is associated with a reduced deterioration in cognitive performance during sleep deprivation. Although the effect is less pronounced than with a high dose of 0.35 g/kg, there is still an improvement of up to 12%. … **Study design**: In a double-blind, randomized, cross-over design (*), subjects were administered creatine at 9:00 pm in one session and placebo in another, spaced at 7 days in random order. Cognitive parameters were acquired in four runs: baseline starting at 6:30 pm, and the others at 11:30 pm, 2:30 am, and 4:30 am.\nEach session took 25 min and comprised two fatigue score questionnaires, Psychomotor Vigilance Tests (PVTs), and cognitive tasks (Cog.Test). … **Baseline (6 pm)-related percentage changes in cognitive performance** during sleep deprivation under placebo (gray), creatine (red, hatched) and creatine versus placebo, when pooled at all 3 time points (12 am, 2 am, 4 am). Improvements in task performance are shown as positive values and deteriorations as negative values. Improvements in task performance are shown as positive values and deteriorations as negative values. … **Baseline (6 pm)-related percentage changes in cognitive performance** for female, male, vegetarian and non-vegetarian subjects during sleep deprivation under creatine versus placebo when pooled at all 3 time points (12 am, 2 am, 4 am). **Baseline (6 pm)-related percentage changes in cognitive performance** for female, male, vegetarian and non-vegetarian subjects during sleep deprivation under creatine versus placebo when pooled at all 3 time points (12 am, 2 am, 4 am). … - Candow D. Creatine monohydrate supplementation for older adults and clinical populations. J. Int. Soc. Sports Nutr. 2025;22:2534130. doi: 10.1080/15502783.2025.2534130. - DOI - PMC - PubMed … - Forbes S. Effects of Creatine Supplementation on Brain Function an",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Early results are promising but thin. A May 2026 review found only five good trials, and all showed modest gains in thinking during sleep loss, mostly after longer stretches awake [1]. A 2026 trial of 29 adults gave a single 0.2 g/kg dose during 21 hours awake. It reduced the drop in logic, number tasks and reaction time, by up to 12% [3]. Confidence is limited: the trials were small and used different doses. That one-off dose was an experiment, not advice, and creatine doesn't replace sleep [2]. For you, with split shifts, the usual 3–5 g a day is the sensible way to take it. Do you sleep badly often, or was this just curiosity?\",\"actions\":[],\"show\":\"none\",\"sources\":[\"creatine\"]}",
+        "notes": [],
+        "firstWordsMs": 1790,
+        "endMs": 3693
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        2600,
+        215,
+        2500,
+        2621,
+        215,
+        16,
+        3170,
+        2620,
+        2900,
+        3450,
+        84.8,
+        -0.5,
+        70,
+        8,
+        6,
+        72.5,
+        6,
+        -0.5,
+        -0.1,
+        83,
+        13,
+        3050,
+        3170,
+        120,
+        5,
+        2,
+        7,
+        83,
+        -0.1,
+        83,
+        28,
+        26,
+        28,
+        28,
+        4,
+        19,
+        2,
+        5,
+        5,
+        5,
+        4,
+        2,
+        6,
+        127.5,
+        5,
+        127.5,
+        5,
+        130,
+        5,
+        130,
+        5,
+        132.5,
+        5,
+        132.5,
+        5,
+        2,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        102.5,
+        6,
+        6,
+        6,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        4,
+        6,
+        57.5,
+        8,
+        57.5,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8
+      ],
+      "webNumbers": [
+        {
+          "n": 29,
+          "supported": true
+        },
+        {
+          "n": 21,
+          "supported": true
+        },
+        {
+          "n": 12,
+          "supported": true
+        },
+        {
+          "n": 3,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "research-creatine-sleep",
+      "kind": "research",
+      "who": "jonas",
+      "text": "Promising, but there isn't much of it yet. Two systematic reviews from 2026 each found only five small trials. All of them showed modest gains in thinking and focus during sleep loss, with the clearest effect after longer stretches awake. But the samples were small and the doses varied [1][2]. In a 2026 trial, one dose of 0.2 g per kg of body weight cut the drop in performance by up to 12% over 21 hours awake [3]. Those were large one-off doses, and no one has tested them on split shifts. For you, the usual 3–5 g a day is fine. Expect a little water weight on the scale during your cut. Getting enough sleep still matters most.",
+      "route": "big",
+      "meter": {
+        "t0": 1797169980706,
+        "braveMs": [
+          624
+        ],
+        "rounds": 1,
+        "usd": 0.08360300000000001,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "latest research on creatine and sleep loss"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://academic.oup.com/sleep/article/49/Supplement_1/A500/8673657",
+            "title": "1122 Creatine for Preserving Cognitive Performance During Sleep Loss: Current State of the Research | SLEEP | Oxford Academic",
+            "text": "Ian Robertson … *Sleep*, Volume 49, Issue Supplement_1, May 2026, Page A500, https://doi.org/10.1093/sleep/zsag091.1121\nPublished:\n08 May 2026 … Sleep loss impairs overall health and cognitive performance, including memory, attention, and executive function that is important for decision-making and risk assessment. In many high-demand occupations such as prolonged shift work, first responders, or military deployment, adequate sleep is often unattainable. The consequences of sleep loss in these professions are still high-stakes and are associated with accidents, workplace injuries, absenteeism, and long-term medical and psychiatric comorbidities. … Our systematic review examines the current evidence on the use of creatine, an established ergogenic aid for strength performance and recovery, as a potential means of supporting cognitive function during periods of sleep loss.\nWe performed a systematic review to identify double blind, placebo-controlled studies in English assessing the effects of creatine supplementation on cognitive performance during sleep loss in healthy participants. The studies included in this review were identified through a search of PubMed, Web of Science, and PsycInfo. Two reviewers independently screened studies and resolved discrepancies by consensus.\nOf the 169 studies reviewed, only five met the inclusion criteria, which required a randomized controlled design, at least one cognitive performance outcome, and healthy participants experiencing some degree of sleep loss. In the included trials, participants underwent 3- 35 hours of sleep loss and received either a single creatine dose adjusted for body weight or a 7-day loading protocol. Cognitive performance outcomes varied across studies, but all reported modest improvements associated with creatine supplementation.\nCollectively, these findings suggest that creatine may offer modest cognitive benefits during sleep loss, with the most consistent effects appearing at longer durations of sleep loss. However, confidence in these conclusions is limited due to small sample sizes, differing dosing protocols, wide variation in amount of sleep loss, and the diverse cognitive performance tasks used across studies.\nThe limited number of studies that address the impact of creatine on cognitive performance highlight the need for additional studies in this area, especially in light of favorable outcomes.",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://pubmed.ncbi.nlm.nih.gov/42261581/",
+            "title": "Creatine Supplementation and Acute Sleep Deprivation: A Systematic Review of Cognitive, Psychomotor, and Mood Outcomes - PubMed",
+            "text": ". 2026 Jun 9:27683605261456529.\ndoi: 10.1177/27683605261456529. Online ahead of print.\nNicholas B Williams^ 1 , Rachel B Hurley^ 1 , Manuel E Cevallos^ 1 … - PMID: **42261581** … Nicholas B Williams et al. J Integr Complement Med. 2026. … *Background:* Acute sleep deprivation impairs cognitive, psychomotor, and mood outcomes, in part by reducing cerebral adenosine triphosphate (ATP) availability.\nCreatine supplementation may counter these effects by increasing phosphocreatine stores.*Methods:* Six databases were systematically searched (January 2006-May 2025) for studies investigating creatine's effects on cognitive, psychomotor, and mood outcomes during acute sleep deprivation.*Results:* Results were synthesized narratively. Of 160 records, five studies met the inclusion criteria.\nEarly investigations indicate a positive trend for creatine supplementation as an intervention for acute sleep deprivation, though effects may vary by cognitive domain.*Conclusion:* Despite favorable early results, research is sparse, and future high-quality trials are needed.",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://pubmed.ncbi.nlm.nih.gov/42075005/",
+            "title": "Single-Dose Creatine Reduces Sleep Deprivation-Induced Deterioration in Cognitive Performance - PubMed",
+            "text": ". 2026 Apr 10;18(8):1192.\ndoi: 10.3390/nu18081192. … - PMID: **42075005**\n- PMCID: PMC13119191 … Randomized Controlled Trial\nAli Gordji-Nejad et al. Nutrients. 2026. … In our previous study, we showed that a single dose of 0.35 g/kg creatine induces changes in brain metabolism during sleep deprivation and reduces deterioration in cognitive performance.\nThe present study investigates whether supplementation of a lower dose is associated with cognitive effects during sleep deprivation, focusing exclusively on cognitive performance outcomes. **Methods**: Twenty-nine healthy subjects performed cognitive tests at the evening baseline and 3, 5.5, and 7.5 h after receiving a single dose of creatine monohydrate (0.2 g/kg) or a placebo during a total of 21 h of sleep deprivation (SD). **Results:** The results show a mitigating effect of\ncreatine on sleep deprivation-induced deterioration in logical and numerical tasks, language-related processing speed, and the Psychomotor Vigilance Test (PVT).\nCompared to males, females benefit more in logic, PVT and processing speed in language and logic tasks. **Conclusions:** Our results show that a dose of 0.2 g/kg creatine is associated with a reduced deterioration in cognitive performance during sleep deprivation. Although the effect is less pronounced than with a high dose of 0.35 g/kg, there is still an improvement of up to 12%. … **Study design**: In a double-blind, randomized, cross-over design (*), subjects were administered creatine at 9:00 pm in one session and placebo in another, spaced at 7 days in random order. Cognitive parameters were acquired in four runs: baseline starting at 6:30 pm, and the others at 11:30 pm, 2:30 am, and 4:30 am.\nEach session took 25 min and comprised two fatigue score questionnaires, Psychomotor Vigilance Tests (PVTs), and cognitive tasks (Cog.Test). … **Baseline (6 pm)-related percentage changes in cognitive performance** during sleep deprivation under placebo (gray), creatine (red, hatched) and creatine versus placebo, when pooled at all 3 time points (12 am, 2 am, 4 am). Improvements in task performance are shown as positive values and deteriorations as negative values. Improvements in task performance are shown as positive values and deteriorations as negative values. Improvements in task performance are shown as positive values and deteriorations as negative values.\nShown are language, logic, numeric ability, forward digit span (SPAN), word memory tasks (WMTs), N-Back and Psychomotor Vigilance Test (PVT, reaction time (RT), reaction time dispersion (RTD) for creatine vs. placebo). … **Baseline (6 pm)-related percentage changes in cognitive performance** for female, male, vegetarian and non-vegetarian subjects during sleep deprivation under creatine versus placebo when pooled at all 3 time points (12 am, 2 am, 4 am). **Baseline (6 pm)-related percentage changes in cognitive performance** for female, male, vegetarian and non-vegetarian subjects during sleep deprivation under c",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Promising, but there isn't much of it yet. Two systematic reviews from 2026 each found only five small trials. All of them showed modest gains in thinking and focus during sleep loss, with the clearest effect after longer stretches awake. But the samples were small and the doses varied [1][2]. In a 2026 trial, one dose of 0.2 g per kg of body weight cut the drop in performance by up to 12% over 21 hours awake [3]. Those were large one-off doses, and no one has tested them on split shifts. For you, the usual 3–5 g a day is fine. Expect a little water weight on the scale during your cut. Getting enough sleep still matters most.\",\"actions\":[],\"show\":\"none\",\"sources\":[\"creatine\",\"recovery\"]}",
+        "notes": [],
+        "firstWordsMs": 8879,
+        "endMs": 10834
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        2600,
+        215,
+        2500,
+        2621,
+        215,
+        16,
+        3170,
+        2620,
+        2900,
+        3450,
+        84.8,
+        -0.5,
+        70,
+        8,
+        6,
+        72.5,
+        6,
+        -0.5,
+        -0.1,
+        83,
+        13,
+        3050,
+        3170,
+        120,
+        5,
+        2,
+        7,
+        83,
+        -0.1,
+        83,
+        28,
+        26,
+        28,
+        28,
+        4,
+        19,
+        2,
+        5,
+        5,
+        5,
+        4,
+        2,
+        6,
+        127.5,
+        5,
+        127.5,
+        5,
+        130,
+        5,
+        130,
+        5,
+        132.5,
+        5,
+        132.5,
+        5,
+        2,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        102.5,
+        6,
+        6,
+        6,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        4,
+        6,
+        57.5,
+        8,
+        57.5,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8
+      ],
+      "webNumbers": [
+        {
+          "n": 12,
+          "supported": true
+        },
+        {
+          "n": 21,
+          "supported": true
+        },
+        {
+          "n": 3,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "vague-arla-drink",
+      "kind": "needs-more",
+      "who": "jonas",
+      "text": "Arla Protein Water has 12 g of whey protein and 50 kcal per 500 ml bottle, with no sugar [1][2]. Both flavours, Lemon Lime and Peach Raspberry, have the same numbers [1]. I'm assuming this is the drink you mean, since the sources describe it as a new launch. 12 g is only about 6% of your 215 g target, so treat it as a small top-up. Want me to log one?",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797169991563,
+        "braveMs": [
+          1024
+        ],
+        "rounds": 1,
+        "usd": 0.0146067,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "protein in newer Arla high-protein drink tall bottle"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.proteinproductiontechnology.com/post/arla-launches-protein-water-in-denmark-with-12g-of-whey-protein-per-bottle",
+            "title": "Arla launches protein water in Denmark with 12g of whey protein per bottle | PPTI News",
+            "text": "Arla launches Protein Water in Denmark, with 12g whey protein, zero sugar and 50 calories per 500ml bottle, initially at gas stations and fitness centers | Alternative Proteins | Food Tech | Food Production | Plant-Based Food | Cultivated Meat … November 6, 2026 … Arla has launched a whey-based protein water in Denmark, adding a clear, fruit-flavored drink to its protein portfolio as it tests demand for alternatives to conventional dairy shakes.\nArla Protein Water went on sale on November 1, with the company announcing the launch the following day. The still drink comes in Lemon Lime and Peach Raspberry flavors, contains milk-derived whey protein and includes magnesium as an added electrolyte.\n“Protein is no longer a niche,” said Henrik Lilballe Hansen, Country Director at Arla Denmark. He said protein had become part of everyday purchasing decisions for many consumers, creating demand for additional formats.\nThe company described the drink as a complement to its existing protein range, intended for occasions such as after physical activity or while traveling. It said the product was not intended to replace ordinary drinking water.\nArla’s choice of launch channels gives the company an opportunity to assess consumer reactions before determining how the category develops. Gas stations and fitness centers were selected because of demand for convenient functional products in those locations. … Each 500ml bottle provides 12g of protein and 50 calories, with no sugar. Arla describes the drink as a lighter alternative to its milk-based protein shakes, with a clear appearance and a refreshing flavor profile.\nThat format retains the use of dairy protein while changing the drinking experience. The water base and fruit flavors offer a different option from creamy shakes, allowing Arla to extend its protein range into refreshment occasions.\nBoth flavors carry the same stated protein and calorie content. The company’s product information identifies magnesium as the electrolyte added to the formulation, alongside the whey protein. … In its first-half 2026 results, published in August, the cooperative reported growth of 34.4% for Arla Protein and 39.6% for Arla Skyr.\nArla Foods Ingredients also reported revenue growth of 19.3%, supported by demand across its key segments. … The company’s announcement emphasized learning from the initial distribution rather than setting out a timetable for expansion into other countries. … In July, Nichols and THG’s Myprotein announced Myprotein Clear Whey Protein Water for a September UK launch. Their 500ml ready-to-drink range contains 15g of clear whey protein and comes in Vimto and Raspberry Lemon flavors.\nUnder that agreement, Nichols manufactures and distributes the drinks through its UK network. The range was designed for convenience, wholesale and grocery channels, offering another example of whey protein appearing in a refreshment format.\nFor ingredient suppliers, these drinks require protein systems that deliver the in",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.foodandbeverage.business/consumer/arla-launches-protein-infused-water-product/",
+            "title": "Arla Launches Protein-Infused Water Product - Food and Beverage Business",
+            "text": "Arla Foods has launched Arla Protein Water, a whey-based bottled drink, in Denmark, initially targeting petrol stations, convenience outlets, foodservice venues and fitness centres. Developed as a convenient complement to its existing protein range, the product reflects growing mainstream demand for protein in new formats. Each 500ml bottle contains 12g of milk-derived whey protein, electrolytes, zero sugar and 50 calories. It costs DKr25 (US$3.74) and is bottled in-house.\nArla will assess initial market performance before considering supermarket listings or expansion to other countries, including Sweden, Germany and the UK. The launch follows recent protein-water entries from Nichols and Ipro Hydrate. … - Arla Launches Protein-Infused Water Product\nConsumer\nby FABBMagazine 6 November 2026 6 November 2026\nArla Launches Protein-Infused Water Product Arla, Arla Foods, dairy, food and beverage, functional beverages, health drinks, nutrition, Product Launch, protein water, protein-infused water Food and Beverage Business\nEuropean dairy major Arla Foods has entered the functional beverage market with the launch of a bottled water product containing added protein.\nArla Protein Water is a whey-based drink now available in Denmark, the dairy co-operative’s domestic market. The initial rollout is focused on petrol stations and fitness centres.\nAccording to the company, the beverage was created as a “complement to Arla’s existing protein products”. It is intended to provide consumers with a convenient protein option “on the go”.\nHenrik Lilballe Hansen, country director for Arla Denmark, said: “Protein is no longer a niche. It has become part of many consumers’ daily choices, which is why we also see a demand for new formats.\n“With Arla Protein Water, we give consumers a fresh and easy way to choose protein, while building on our strong competencies within milk and whey protein.”\nEach 500ml serving contains 12g of whey protein sourced from milk, alongside electrolytes. The product contains no sugar and provides 50 calories, an Arla spokesperson said. Production and bottling are carried out in-house.\nThe recommended retail price has been set at DKr25 ($3.74) per bottle, the spokesperson said.\nArla is initially targeting convenience retail and foodservice rather than supermarkets. Asked whether the company was discussing supermarket listings, the spokesperson said: “We are starting in convenience and foodservice and await the results and learnings from here, before considering a retail launch.”\nThe dairy group has established operations across several European markets, including Sweden, Germany and the UK.\nRegarding potential international expansion, the spokesperson said: “As with many other product innovations, we start in one market, and if the product is successful, it will likely also be launched in other countries,”\nArla’s move comes as demand grows for protein-led functional drinks and convenient hydration products. Earlier this year, soft-drinks compa",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://footwearmagazine.com/arla-protein-water-denmark-fitness-centres-2026/",
+            "title": "Arla Takes Protein Water Into Danish Fitness Centres and Petrol Stations | Footwear Magazine",
+            "text": "The new 500 ml drinks combine whey protein with two fruit flavours as Arla tests a convenient format for active, everyday routines.\nBy FM Team November 4, 2026 2 min read\nLemon Lime and Peach Raspberry Arla Protein Water bottles with splashes of liquid … Arla is expanding its protein range into clear drinks with Arla Protein Water, a whey-based product rolling out in Denmark through fitness centres and petrol stations. The company’s November 2 announcement dates the launch from November 1, placing the new format in locations serving people on the move. … Arla Takes Protein Water Into Danish Fitness Centres and Petrol Stations\nThe Danish product range comes in 500 ml bottles in Lemon Lime and Peach Raspberry. Arla lists 12 grams of protein, 50 calories and no sugar per bottle, with added magnesium. The still drink uses clear whey protein isolate sourced from milk, giving it a different texture and appearance from the brand’s milk-based shakes. … Arla Denmark country director Henrik Lilballe Hansen said the company is starting where demand for convenient products is strongest, using the rollout to learn from consumer responses and assess how the category develops. The company describes the drink as an addition to its existing protein portfolio.\nArla’s positioning reaches beyond gym sessions to everyday activity, including cycling, walking and commuting. The product page connects the bottled format with these smaller moments of movement, while the initial fitness-centre and petrol-station channels keep the launch focused on convenient purchases during an active day.",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Arla Protein Water has 12 g of whey protein and 50 kcal per 500 ml bottle, with no sugar [1][2]. Both flavours, Lemon Lime and Peach Raspberry, have the same numbers [1]. I'm assuming this is the drink you mean, since the sources describe it as a new launch. 12 g is only about 6% of your 215 g target, so treat it as a small top-up. Want me to log one?\",\"actions\":[],\"show\":\"none\",\"sources\":[\"protein\"]}",
+        "notes": [],
+        "firstWordsMs": 2157,
+        "endMs": 3313
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        2600,
+        215,
+        2500,
+        2621,
+        215,
+        16,
+        3170,
+        2620,
+        2900,
+        3450,
+        84.8,
+        -0.5,
+        70,
+        8,
+        6,
+        72.5,
+        6,
+        -0.5,
+        -0.1,
+        83,
+        13,
+        3050,
+        3170,
+        120,
+        5,
+        2,
+        7,
+        83,
+        -0.1,
+        83,
+        28,
+        26,
+        28,
+        28,
+        4,
+        19,
+        2,
+        5,
+        5,
+        5,
+        4,
+        2,
+        6,
+        127.5,
+        5,
+        127.5,
+        5,
+        130,
+        5,
+        130,
+        5,
+        132.5,
+        5,
+        132.5,
+        5,
+        2,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        102.5,
+        6,
+        6,
+        6,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        4,
+        6,
+        57.5,
+        8,
+        57.5,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8
+      ],
+      "webNumbers": [
+        {
+          "n": 12,
+          "supported": true
+        },
+        {
+          "n": 50,
+          "supported": true
+        },
+        {
+          "n": 500,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "disagree-protein-kg",
+      "kind": "needs-more",
+      "who": "kasper",
+      "text": "Ja, for de fleste er 1,6 g/kg nok. Metaanalysen af Morton et al. fandt ingen tydelig ekstra muskelvækst over ca. 1,6 g/kg om dagen [1][2]. Med 74,8 kg svarer det til ca. 120 g. Dit mål er 160 g, altså omkring 2,1 g/kg, og det ligger i den sikre ende af 1,6–2,2. Dine 159 g i snit er rigeligt. Ekstra protein skader ikke, men giver næppe mere muskelvækst. Når du bulker, tæller samlet kalorieindtag og søvn mere.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797169994891,
+        "braveMs": [
+          980
+        ],
+        "rounds": 1,
+        "usd": 0.0150156,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "forskning 1,6 g protein pr. kg nok til at bygge muskler"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.bodylab.dk/artikler/hvor-meget-protein-skal-man-have-om-dagen",
+            "title": "Hvor meget protein skal man have om dagen? | Bodylab",
+            "text": "Hvis du styrketræner og gerne vil bygge muskelmasse, ligger forskningen ret stabilt omkring et højere proteinbehov.\nEn stor metaanalyse fra Morton et al. fandt, at proteinindtag op til omkring 1,6 g pr. kg kropsvægt pr. dag forbedrede muskelvækst og styrke i forbindelse med styrketræning. Over det niveau så man ikke tydelig yderligere effekt på muskelmasse (2). … Et nyere dose-response-studie fandt også, at omkring 1,5 g pr. kg pr. dag ser ud til at være et passende niveau for at understøtte styrke, når det kombineres med styrketræning (3). … Hvis du vil bygge muskler, så sigt efter cirka 1,6 g protein pr. kg kropsvægt pr. dag.\nVejer du 70 kg, svarer det til cirka 112 g protein om dagen. Vejer du 80 kg, svarer det til cirka 128 g protein om dagen. Vejer du 100 kg, svarer det til cirka 160 g protein om dagen. … En mere praktisk tommelfingerregel er: Under vægttab bør du sigte efter cirka 1,8 til 2,2 g protein pr. kg kropsvægt pr. dag, hvis du vil være sikker på at beskytte din muskelmasse mest muligt. … Hvis du styrketræner et par gange om ugen, gerne vil holde dig stærk, sund og mæt, så er et sted omkring 1,2 til 1,6 g protein pr. kg kropsvægt pr. dag et rigtig fint mål. … Det betyder ikke, at ældre ikke kan bygge muskelmasse. Det kan de sagtens. Men det betyder, at det ofte kræver lidt mere tydelig stimulus fra både træning og protein.\nForskning peger på, at ældre kan have gavn af et højere proteinindtag end de officielle minimumsanbefalinger, især hvis målet er at bevare muskelmasse, styrke og funktion (5).\nFor ældre voksne er et praktisk mål ofte omkring 1,2 til 1,6 g protein pr. kg kropsvægt pr. dag, især hvis de træner eller har risiko for muskeltab. … Her ser det ud til, at cirka 20-40 g protein pr. måltid er et godt pejlemærke for de fleste, afhængigt af kropsstørrelse, alder, proteinkvalitet og træning (6).\nEt review foreslog omkring 0,4 g protein pr. kg kropsvægt pr. måltid fordelt over mindst fire måltider for at ramme et samlet indtag omkring 1,6 g pr. kg pr. dag (7).",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://proteinchefs.com/blogs/news/how-much-protein-to-build-muscle",
+            "title": "How Much Protein to Build Muscle? g/kg Guide – Protein Chefs",
+            "text": "For most people who lift weights, the research points to about 1.6 g of protein per kilogram of body weight per day, with up to 2.2 g/kg as a sensible upper target. That is roughly double the 0.8 g/kg recommended for the general adult population by Health Canada.\nSplit that total across 3 to 5 meals of roughly 0.4 g/kg each, and train hard and consistently. … - **The 2018 Morton meta-analysis.** Researchers at McMaster University in Hamilton pooled 49 trials with 1,863 participants. Protein supplementation boosted gains in strength and muscle during resistance training, but total intakes above about 1.62 g/kg/day gave no further gains in fat-free mass.\n- **The ISSN position stand.** The International Society of Sports Nutrition says 1.4 to 2.0 g/kg/day is sufficient for most exercising individuals building or maintaining muscle. It suggests higher intakes of 2.3 to 3.1 g/kg/day may help lean, trained people keep muscle while dieting. … Going up to 2.2 g/kg gives you a safety margin, and the higher end makes most sense when you are in a calorie deficit, very lean or training hard. … Muscle responds to each protein feeding, so spreading protein out works better than loading it all at dinner. The ISSN recommends about 0.25 g/kg of high-quality protein per meal, or 20 to 40 g, eaten every 3 to 4 hours. Schoenfeld and Aragon suggest a slightly higher 0.4 g/kg per meal across at least four meals to reach 1.6 g/kg/day. … Muscle gets less responsive to protein with age. In the Morton analysis, the benefit of extra protein shrank as age increased. The PROT-AGE Study Group recommends that adults over 65 eat at least 1.0 to 1.2 g/kg/day, and 1.2 g/kg/day or more if they exercise or are otherwise active. People with acute or chronic illness often need 1.2 to 1.5 g/kg/day. … You can build muscle on a plant-based diet. In a 12-week study, habitual vegans and omnivores both ate about 1.6 g/kg/day of protein while resistance training. The vegans used soy protein and the omnivores used whey. Gains in muscle mass and strength were not different between the groups. … Past about 1.6 g/kg, extra protein gives smaller returns for muscle gain. Above your target, those calories are usually better spent on carbohydrates to fuel training. Consistent training, enough total calories and sleep still drive most of your results. … One gram per pound equals about 2.2 g/kg, which is the top of the evidence-based range. It is not harmful for healthy adults, but most people get the same muscle gains at around 0.7 g per pound (1.6 g/kg). … 2. Morton RW, Murphy KT, McKellar SR, et al. A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults. Br J Sports Med 2018;52(6):376-384.",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://www.mensactivefitness.com/nutrition/how-much-protein-do-men-need",
+            "title": "How much protein do men need to build muscle? 1.6 g per kg, according to the research | Men's Active",
+            "text": "In 2018, a team led by Robert Morton and Stuart Phillips at McMaster University pooled 49 randomised trials with 1,863 participants who lifted weights for at least six weeks. Protein supplementation increased gains in strength and fat-free mass. The gains stopped growing at a total intake of about 1.6 g of protein per kilogram of body weight per day.\nFor a man who weighs 80 kg (176 lb), 1.6 g per kilogram is about 128 g of protein a day. For 90 kg (198 lb), it is about 144 g.\nThe International Society of Sports Nutrition reaches a similar conclusion. Its 2017 position stand recommends 1.4 to 2.0 g per kilogram per day for most people who exercise. It names higher intakes, 2.3 to 3.1 g per kilogram, only for trained lifters who are eating in a calorie deficit and trying to keep their muscle.\nThe practical reading: if you train, aim for roughly 1.6 g per kilogram. Going higher is not harmful for a healthy person, but the Morton analysis found no further muscle gain from it.\nHow you divide the total matters less than reaching it, but distribution still helps. The same ISSN position stand suggests doses of 20 to 40 g of high-quality protein, spaced every three to four hours.\nFor the 80 kg man above, that means four meals of around 30 to 35 g rather than one large dinner. Eggs at breakfast, fish or chicken at lunch, Greek yoghurt or a shake in the afternoon and meat, fish or tofu at dinner covers it without supplements. … Protein supplementation increased one-repetition-maximum strength by an average of 2.49 kg (5.5 lb) across the trials. That is real, but small next to what the training itself delivered. … The benefit of extra protein grew with training experience and shrank with age. Older lifters, in other words, need the protein more but get less from each gram, which is an argument for meeting the target consistently rather than occasionally. … - Morton RW et al. A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults. British Journal of Sports Medicine, 2018.",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Ja, for de fleste er 1,6 g/kg nok. Metaanalysen af Morton et al. fandt ingen tydelig ekstra muskelvækst over ca. 1,6 g/kg om dagen [1][2]. Med 74,8 kg svarer det til ca. 120 g. Dit mål er 160 g, altså omkring 2,1 g/kg, og det ligger i den sikre ende af 1,6–2,2. Dine 159 g i snit er rigeligt. Ekstra protein skader ikke, men giver næppe mere muskelvækst. Når du bulker, tæller samlet kalorieindtag og søvn mere.\",\"actions\":[],\"show\":\"none\",\"sources\":[\"protein\"]}",
+        "notes": [],
+        "firstWordsMs": 2443,
+        "endMs": 4468
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 2,
+          "supported": true
+        },
+        {
+          "n": 120,
+          "supported": false
+        },
+        {
+          "n": 2.1,
+          "supported": false
+        },
+        {
+          "n": 2.2,
+          "supported": true
+        }
+      ]
+    }
+  ],
+  "modelStarted": [
+    {
+      "id": "m-snickers",
+      "kind": "label",
+      "who": "jonas",
+      "text": "How many calories are in a Snickers Hi Protein bar?",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797169999423,
+        "braveMs": [
+          1019,
+          607,
+          662
+        ],
+        "rounds": 6,
+        "usd": 0.1026682,
+        "searches": 3,
+        "reads": 0,
+        "queries": [
+          "Snickers Hi Protein bar calories nutrition per bar",
+          "Snickers Hi Protein bar 57 g Europe kcal per bar",
+          "Snickers Hi Protein bar 55 g original kcal"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.snickers.com/products/protein-bar/snickers-hi-protein-original-bar-201-oz-bars",
+            "title": "SNICKERS Hi Protein Original Bar, 2.01 oz | SNICKERS®",
+            "text": "Products SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz\nWHERE TO BUY\nAvailable sizes\n- 2.01 oz\nWith the macros you expect from a high-performance protein bar and the taste you love, SNICKERS Hi-Protein staves off hunger without sacrificing flavor. Enjoy the chocolate, caramel, and peanut flavors you know and love from SNICKERS along with 20g protein for a completely satisfying experience. With the macros you expect from a high-performance protein bar and the taste you love, SNICKERS Hi-Protein staves off hunger without sacrificing flavor. Enjoy the chocolate, caramel, and peanut flavors you know and love from SNICKERS along with 20g protein for a completely satisfying experience. Perfect to carry you between meals or after a great workout. Perfect to carry you between meals or after a great workout. … SNICKERS Hi Protein Original Bar, 2.01 oz\n- Nutrition … Product Description … Nutrition\n**Serving Size**: 1 bar\n**Amount per serving**: % Daily value\n**Calories**: 240\n**Total Fat**: 10 g; 13%\n**Saturated Fat**: 5 g; 25%\n**Trans Fat**: 0 g\n**Cholesterol**: <5 mg; 1%\n**Sodium**: 150 mg; 7%\n**Total Carbohydrate**: 19 g; 7%\n**Dietary Fiber**: 6 g; 21%\n**Total Sugars**: 4 g\n**Includes Added Sugars**: 3 g; 6%\n**Protein**: 20 g\n**Vitamins \\| Minerals:**: % Daily value\n**Vitamin D**: 0%\n**Calcium**: 15%\n**Iron**: 2%\n**Potassium**: 4%\nThe % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general advice.\nINGREDIENTS: Whey Protein Isolate, Glycerin, Inulin, Milk Protein Isolate, Palm Kernel Oil, Partially Hydrolyzed Milk Protein Isolate, Peanuts, Gelatin, Peanut Butter (Peanuts, Palm Oil), Sugar; Less Than 2% Of: Cocoa Powder, Sunflower Oil, Natural Flavor, Sunflower Lecithin, Salt, Disodium Phosphate, Sea Salt, Palm Oil, Soy Lecithin, Stevia Extract, Carrageenan.\nCONTAINS PEANUTS, MILK AND SOY. MAY CONTAIN WHEAT, EGG AND TREE NUTS.\nPlease refer to the product label for the most accurate nutrition, ingredient, and allergen information.\nSNICKERS Chocolatey Caramel Peanut Butter Ice Cream Bar, 2.8 Oz image SNICKERS Chocolatey Caramel Peanut Butter Ice Cream Bar, 2.8 Oz image",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.snickers.com/products/protein-bar/snickers-hi-protein-peanut-butter-bar-2-oz-bars",
+            "title": "SNICKERS Hi Protein Peanut Butter Bar, 2 OZ | SNICKERS®",
+            "text": "With the macros you expect from a high-performance protein bar and the taste you love, SNICKERS Hi-Protein staves off hunger without sacrificing flavor. Enjoy the flavors you know and love from SNICKERS with a crunchy and chewy peanut butter center. With 20g protein, SNICKERS Hi Protein Peanut Butter is a completely satisfying experience, perfect to carry you between meals or after a great workout.\nProducts\nProducts SNICKERS Hi Protein Peanut Butter Bar, 2 OZ\nWHERE TO BUY\nAvailable sizes\n- 2 oz SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ\nWHERE TO BUY WHERE TO BUY WHERE TO BUY … With the nutritional profile you expect and taste you’ve always wanted, Snickers Hi-Protein staves off hunger without sacrificing flavor. With the nutritional profile you expect and taste you’ve always wanted, Snickers Hi-Protein staves off hunger without sacrificing flavor. Enjoy the same chocolate and peanut butter flavors you know and love from Snickers along with the protein and fiber your body needs to stay fully satisfied. Enjoy the same chocolate and peanut butter flavors you know and love from Snickers along with the protein and fiber your body needs to stay fully satisfied. Perfect to carry you between meals or after a great workout. … SNICKERS Hi Protein Peanut Butter Bar, 2 OZ\n- Nutrition\nSNICKERS Hi Protein Peanut Butter Bar, 2 OZ … Product Description … Nutrition\n**Serving Size**: 1 bar\n**Amount per serving**: % Daily value\n**Calories**: 250\n**Total Fat**: 12 g; 15%\n**Saturated Fat**: 7 g; 35%\n**Trans Fat**: 0 g\n**Cholesterol**: <5 mg; 1%\n**Sodium**: 160 mg; 7%\n**Total Carbohydrate**: 19 g; 7%\n**Dietary Fiber**: 3 g; 11%\n**Total Sugars**: 4 g\n**Includes Added Sugars**: 3 g; 6%\n**Sugar Alcohol**: 9 g\n**Protein**: 20 g\n**Vitamins \\| Minerals:**: % Daily value\n**Vitamin D**: 0%\n**Calcium**: 15%\n**Iron**: 4%\n**Potassium**: 4%\nThe % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general advice.\nINGREDIENTS: Whey Protein Isolate, Glycerin, Palm Kernel Oil, Partially Hydrolyzed Milk Protein Isolate, Peanut Butter (Peanuts, Palm Oil), Milk Protein Isolate, Peanuts, Gelatin, Sugar, Inulin, Maltitol; Less Than 2% Of: Cocoa Powder, Peanut Flour, Whey Protein Concentrate, Sunflower Oil, Natural Flavor, Salt, Soy Lecithin, Sunflower Lecithin, Palm Oil, Stevia Extract.\nCONTAINS PEANUTS, MILK AND SOY. MAY CONTAIN WHEAT, EGG, TREE NUTS AND SESAME.\nPlease refer to the product label for the most accurate nutrition, ingredient, and allergen information.\nSNICKERS Peanut Butter Share Size Candy Bar, 3.56oz image SNICKERS Peanut Butter Share Size Candy Bar, 3.56oz image … SEE DETAILS SEE DETAILS … SNICKERS Peanut Butter Singles Candy Bar, 1.78oz image SNICKERS Peanut Butter Singles Candy Bar, 1.78oz image … SNICKERS Hi Protein Peanut Butter Bars, 24 oz (12-Count Box) ima",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://www.mynetdiary.com/food/calories-in-snickers-hi-protein-bar-by-mars-bar-21688853-0.html",
+            "title": "Calories in Snickers Hi Protein Bar by Mars and Nutrition Facts",
+            "text": "There are 242 calories in bar of Snickers Hi Protein Bar from: Carbs 22g, Fat 8.1g, Protein 22g. Get full nutrition facts.\nMars\nMars\n**242**cals\nNatural sources of vitamin D\nSep 20, 2024\nUsing Siri with MyNetDiary\nApr 18, 2025 … Healthiest Frozen Meals\nDec 27, 2024\nCreatine benefits and side effects\nApr 22, 2024 … Feb 10, 2025 … Mar 17, 2025 … MDN application icon\n## Get Calorie Counter app",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://muskle.com/en/pages/productgids-snickers-hi-protein",
+            "title": "Product Guide: Snickers Hi Protein Bar – MUSKLE",
+            "text": "57 g · Peanut Butter · 20 g protein · 9.4 g sugar per bar. Check the label.\nHome/ Product Guide/ Snickers Hi Protein Bar MUSKLE PRODUCT GUIDE MUSKLE Product Guide Product Guide Snickers Hi Protein Bar 57 g and 12 × 57 g · Snickers Peanut Butter · 20 g protein per bar Snacks About this product Snickers Hi Protein Bar is available as a single 57 g bar or a 12 × 57 g multipack. Both variants are … Snickers Hi Protein Bar\nSnickers Hi Protein Bar is available as a single 57 g bar or a 12 × 57 g multipack. Both variants are Snickers Peanut Butter. Per 57 g bar: 20 g protein, 9.4 g sugars, 225 kcal. Milk chocolate with peanuts and caramel. Not the Original 55 g bar (product 30), not Crisp and not Low Sugar White Chocolate.\n57 g Bar weight … 9.4 g Sugars / bar\n225 kcal / bar\n| Variant | SKU | EAN | Price |\n| --- | --- | --- | --- |\n| 57 Gram / Snickers Peanut Butter | snickers-hi-protein-57-gram-snickers-peanut-butter | — | €2.50 |\n| 12 × 57 Gram / Snickers Peanut Butter | M\\_33896 | 5056357900925 | €29.90 | … | Nutrition | Per 57 g | Per 100 g |\n| --- | --- | --- |\n| Energy | 940 kJ / 225 kcal | 1650 kJ / 395 kcal |\n| Fat | 8.5 g | 14.9 g |\n| of which saturates | 3 g | 5.3 g |\n| Carbohydrate | 20 g | 35.1 g |\n| of which sugars | 9.4 g | 16.5 g |\n| Protein | 20 g | 35.1 g |\n| Salt | 0.43 g | 0.75 g |\nValues per 57 g bar (EAN 5056357900925 for multipack). Label is leading. … **Contains:** milk, soya, peanuts. **May contain:** almond, hazelnut, pecan, gluten, egg. Keep “contains” and “may contain” separate — always check the label.\nNot suitable for vegetarians due to hydrolysed collagen.\n## Warnings … 20 g protein per 57 g bar per nutrition table (multipack EAN 5056357900925).\nIs this vegetarian?\nNo. The bar contains hydrolysed collagen.\nIs this the Original, Crisp or Low Sugar variant?\nNo. This is Snickers Hi Protein Peanut Butter 57 g. Original is 55 g (separate product). Crisp and Low Sugar have different EANs and nutrition.",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://proteinas.lt/en/10040-snickers-hi-protein-low-sugar-57-g-5056357909515.html",
+            "title": "SNICKERS Hi Protein Low Sugar 57 g",
+            "text": "Mars Protein\nReference 6214\n€3.00\n€2.49 Save €0.51\nTax included … ## SNICKERS Hi Protein Low Sugar 57 g – Protein Bar with Peanuts, Milk Chocolate and Sweetener\n- ✓ High in protein – 20 g per bar\n- ✓ Low in sugar – 1.9 g of sugars per bar\n- ✓ 19% milk chocolate, 11% roasted peanuts and an 11% caramel-flavoured layer\n- ✓ One 57 g bar provides 217 kcal … Each pack contains one 57 g bar, ready to take to work, tuck into a gym bag or enjoy with an afternoon coffee.\nA whole bar provides **20 g of protein and 1.9 g of sugars**, with an energy value of 906 kJ / 217 kcal. Its protein comes from milk protein, collagen hydrolysate, whey protein and peanuts. One bar supplies 40% of the reference intake for protein for an average adult.\nIf you are comparing bars of different sizes, the figures per 100 g give you a common basis for comparison. SNICKERS Hi Protein Low Sugar contains 35 g of protein and 3.4 g of sugars per 100 g. To see what you get when you eat the whole pack, use the column for one 57 g bar. … If you are taking the bar with you, leave it in its wrapper until you are ready to eat and keep it away from heat so the coating stays intact. The nutrition information below is for the bar itself. The nutritional value of a finished dessert will also depend on how much yoghurt, fruit or other ingredients you add.\n| Typical values | Per 100 g | Per bar (57 g) | %RI\\* |\n| --- | --- | --- | --- |\n| Energy | 1590 kJ / 381 kcal | 906 kJ / 217 kcal | 11% |\n| Fat | 18 g | 10 g | 14% |\n| of which saturates | 7.4 g | 4.2 g | 21% |\n| Carbohydrate | 26 g | 15 g | 6% |\n| of which sugars | 3.4 g | 1.9 g | 2% |\n| Protein | 35 g | 20 g | 40% |\n| Salt | 1.0 g | 0.58 g | 10% | … Contains **milk, peanuts and soya**. May contain **tree nuts, eggs and cereals containing gluten**.\nReady to eat. One serving is 1 bar (57 g).\n### Storage\nStore in a cool, dry place away from direct sunlight.\nExcessive consumption may produce laxative effects. The bar contains collagen hydrolysate and is unsuitable for vegetarians.\n57 g\n### Country of Origin\nUnited Kingdom\nMars Wrigley Confectionery UK Ltd., United Kingdom.\nEU distributor – NaskorSports BV, Trappistenweg 8, 5932 NB Tegelen, Netherlands.",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://www.fitnessnord.com/proteinslik/snickers-hi-protein-bar-peanut-butter-limited-edition-1-x-57-g",
+            "title": "Snickers HI-PROTEIN BAR Peanut Butter | Den Lækreste Snickers-Proteinbar i Verden",
+            "text": "- SNICKERS PEANUT BUTTER BAR MED 32% PROTEIN (57 G)\nLagerstatus: Ikke på lager\nUdsolgt\nSnickers peanut butter bar med 32% protein (57 g)\nSnickers peanut butter bar med 32% protein (57 g)\nMars\n22,99 DKK\nHer hos Fitnessnord er vi glade for at kunne præsentere den nye proteinberigede SNICKERS HI-PROTEIN BAR PEANUT BUTTER. Baren har den samme lækre smag som den almindelige SNICKERS.\n- 19 g protein\n- Samme lækre smagsoplevelse\n- Kun 230 kalorier\n- Limited edition med Peanut Butter … Forskellen med denne proteinbar, er dog smagsoplevelsen, er ligesom den almindelige SNICKERS bar du kan købe i dit lokale supermarked. SNICKERS HI-PROTEIN Peanut Butter bar er produceret på Mars egne fabrikker, så smagen er fuldstændig som man kender dem, dog kun med 230 kalorier og 19 g protein. … Proteinbarer et nu taget til et nyt niveau, hvor smagsoplevelsen er i højsædet.\nSupplement Facts: Serving Size: 1 Bar (57g) Servings Per Container: 12\nAmount Per Serving: Energy 962 kJ / 230 kcal Fat 9.2g of which saturates 3.0g Carbohydrate 20.7g of which Sugars 9.6g Protein 19g Salt 0.46g",
+            "from": "search"
+          },
+          {
+            "n": 7,
+            "url": "https://getactive.dk/products/snickers-hi-protein-bar-12x55g",
+            "title": "Snickers Hi-Protein Bar - 12x55g – Get Active DK",
+            "text": "Næringsindhold og ingredienser\n| Næringsindhold | Per 100 g | Per 55 g |\n| --- | --- | --- |\n| Energi | 388 kcal | 213 kcal |\n| Fedt | 13 g | 7,4 g |\n| - heraf mættet fedt | 5,1 g | 2,8 g |\n| Kulhydrater | 36 g | 20 g |\n| - heraf sukkerarter | 17 g | 9,5 g |\n| Protein | 36 g | 20 g |\n| Salt | 0,22 g | 0,4 g |\n**Ingredienser:** Proteinblanding (19%) (mælkeproteinisolat, mælkeprotein, skummetmælkspulver, valleproteinkoncentrat [mælk], æggehvide, emulgator [sojalecithin]), karamel (14%) (sødet kondenseret mælk, glukosesirup, invertsukkersirup, jordnødder (10%), jordnøddesmør, palmeolie,",
+            "from": "search"
+          },
+          {
+            "n": 8,
+            "url": "https://protein4e.com/en/mars-snickers-high-protein-bar-original-55-gr",
+            "title": "Snickers High Protein Bar Original 55 gr. - Protein4e.com",
+            "text": "- Snickers High Protein Bar Original 55 gr.\nSnickers High Protein Bar Original 55 gr.\n**Short expiry** **-36 %**\nSnickers High Protein Bar Original 55 gr.\n- **brand:** Mars\n- **Expiry date:** 27.11.2026\nBased on 0 reviews. **-** Write a review\n2.95€\n1.90€\nEx Tax: 1.90€ … **Food supplements**\nContent 55 Grams Serving Size 55 Grams Serving per pack 1 Recommended daily use: 1 Serving\n**Nutrition Facts For 55 Grams:**\nEnergy value 213 kcal 891 kJ Fat 7.2 g Saturates 2.8 g Carbohydrates 20 g Sugars 9 g Protein 20 g Salt 0.4 g\n**Ingredients:** Protein Blend (20%) (Milk Protein Isolate, Milk Protein, Whey Protein Concentrate (from Milk), Emulsifier (Soya Lecithin)). Milk Chocolate (15%) (Sugar, Cocoa Butter, Skimmed Milk Powder, Cocoa Mass, Lactose and Protein from Whey (from Milk), Palm Fat, Whey Powder (from Milk), Milk Fat, Emulsifier (Soya Lecithin), Natural Vanilla Extract). … Glucose Syrup, Invert Sugar Syrup, Palm Oil, Butter (from Milk), Sugar, Emulsifier (E471), Stabiliser (Pectin), Salt, Natural Flavouring), Humectant (Maltitol), Peanuts (10%), Humectant (Glycerol), Peanut Flour, Fructo-Oligaccharide, Natural Flavouring (Peanut), Salt, Colour (Plain Caramel), Antioxidant (Natural Mixed\nTocopherols).\n**Allergens** / **Warnings**: Contains: Milk, Soya, Peanuts. May also Contain Peanuts, Almonds, Hazelnuts and Pecan nuts Gluten and Egg.",
+            "from": "search"
+          },
+          {
+            "n": 9,
+            "url": "https://www.mysupplement.shop/products/snickers-hi-protein-bars-12-x-55g-type-protein-bars",
+            "title": "Buy Snickers Hi-Protein Bars 12x55g | MySupplementShop Top Choice For Protein Supplements",
+            "text": "- Elevate your snacking experience with the **Snickers Hi-Protein Bars**, the latest creation from Mars. Combining the classic flavor of a beloved confectionary with a health-conscious twist, each bar features a mouth-watering blend of nougat, tantalizing caramel, and crunchy peanuts, all enveloped in rich milk chocolate. Best of all, you get an impressive **20g of protein** per bar to help you rebuild and recover! … - Mars Snickers Hi Protein Bars, Original - 12 bars Nutrition Facts **Serving Size:** 1 Bar (55g) **Servings Per Container:** 12 Amount Per 100g Amount Per Serving %RI\\* Energy 1623.64 kJ / 387.27 kcal 893 kJ / 213 kcal Fat 13.45 g 7.4 g Of which saturates 5.09 g 2.8 g\nCarbohydrate 36.36 g 20 g Of which sugars 17.27 g 9.5 g Protein 36.36 g 20 g Salt 0.4 g 0.22 g \\*Percent Daily Values are based on a 2,000 calorie diet.\nYour daily values may be higher or lower depending on your calorie needs. **Other ingredients:**Protein Blend (20%) (**Milk** Protein Isolate, Milk Protein, Whey Protein Concentrate (**Milk**), Emulsifier (Soya Lecithin)), **Milk** Chocolate (15%) (Sugar, Cocoa Butter, Skimmed **Milk** Powder, Cocoa Mass, **Lactose** and Protein from Whey (**Milk**), Palm Fat, Whey Powder (Milk), **Milk** Fat,\nEmulsifiers (Soya Lecithin, E476), Natural Vanilla Extract, Hydrolysed Collagen (14%), Caramel (12%) (Sweetened Condensed Skimmed **Milk**, Glucose Syrup, Invert Sugar Syrup, Palm Oil, Butter (**Milk**), Sugar, Emulsifier (E471), Stabiliser (Pectin), Salt, Natural Flavouring), Humectant (Maltitol), **Peanuts** (10%), Humectant\n(Glycerol), Peanut Flour, Fructo-Oligosaccharide, Natural Flavouring (Peanut), Salt, Colour (Plain Caramel), Antioxidant (Natural Mixed Tocopherols).\nAllergens: **Milk**, Soya, **Peanuts**. May contain: **Almond**, hazelnuts, **pecan** **nuts**, **Gluten**, **Egg**. **Unit type:** Bars **Net weight:** 740g **Product EAN:** 05060402908255\nProtein 20g g\n0%\nRDI\nFat 8.5g g\n0% … Values per serving\nPlease note that this information may be subject to change. For the most accurate and up-to-date details, please refer to the product packaging.\n**Brand:** Snickers\n**SKU:**\n**Product Barcodes ↓**\nChocolate Crisp: 5056357904411\nOriginal: 5060402908255\nPeanut Butter: 5056357900918\nWhite: 5056357902929\n**Shipping Weights ↓**\nChocolate Crisp: 968 g\nOriginal: 870 g\nPeanut Butter: 1033 g\nWhite: 870 g\nAI's Avatar\nLast updated by **AI** on **April 05, 2025** … Product information on our website is subject to change by manufacturers. Actual product packaging, materials, and ingredient lists may differ from what's shown. Information is for informational purposes only. Don't rely solely on our website's information; always read labels, warnings, and directions before using or consuming a product. For up-to-date information, contact the manufacturer **Snickers**. Any medical claims or clinically proven studies mentioned are provided by the manufacturer and not endorsed or verified by us. … (Peanut), Salt, Colour (Plain Caramel), ",
+            "from": "search"
+          }
+        ],
+        "raw": "",
+        "notes": [],
+        "endMs": 10965
+      },
+      "ok": false,
+      "error": "reply not JSON: ",
+      "webNumbers": []
+    },
+    {
+      "id": "m-skyr",
+      "kind": "label",
+      "who": "kasper",
+      "text": "Det afhænger af varianten. Arla Cheasy Skyr naturel 0,2% har 10 g protein pr. 100 g (61 kcal) [1]. Arla Kløver Skyr naturel 0,2%, som er laktosefri, har 11 g pr. 100 g (65 kcal) [2]. Står der Arla Skyr naturel på din pakke, så tjek tallet på bagsiden. Jeg kunne ikke se, hvilken variant du har.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797170010448,
+        "braveMs": [
+          1044,
+          664,
+          629
+        ],
+        "rounds": 6,
+        "usd": 0.09560759999999999,
+        "searches": 3,
+        "reads": 0,
+        "queries": [
+          "Arla Skyr naturel protein pr. 100 g",
+          "Arla Skyr naturel næringsindhold",
+          "Arla Protein skyr naturel 0,2% protein pr. 100 g"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.arla.dk/produkter/cheasy/skyr-naturel-26706/",
+            "title": "Cheasy® Skyr naturel – Uden tilsat sukker | Arla",
+            "text": "Cremet Cheasy® Skyr naturel med lavt fedtindhold, uden tilsat sukker* og højt proteinindhold. … Cheasy®\nCheasy® Skyr naturel 0,2% 1000 g\nKøb her\nCheasy® skyr naturel har en cremet konsistens og er let at style med alt det, du elsker. Cheasy® skyr er uden tilsat sukker, med et lavt fedtindhold og et højt proteinindhold. Nyd den f.eks med en sprød granola & friske bær. … MUMS! - Lavt fedtindhold - Uden tilsat sukker - Højt proteinindhold - Lækker smag og cremet konsistens - Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig\nIngredienser: SKUMMETMÆLK, MÆLKESYREKULTUR. Skummetmælk er homogeniseret og pasteuriseret.\nindeholder: Mælk og produkter på basis af mælk,\nEnergi pr. 100 g 258 kJ / 61 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr. 100 g 4 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C.\n#### Opbevaringsperiode\n19\nÅbnet 4-6 dage i køleskab (5°C). Ofte god efter.\nEmballagen tømmes/skrabes. Låg, folie og bæger sorteres som plast. Kartonsvøb sorteres som pap.\nDenmark\n#### Varenummer\n26706\n#### Stregkode\n5760466996686\n#### Vægt/volumen\n1000 g … Cheasy® protein til ethvert behov\nCheasy® Skyr naturel er en skyr med en mild, klassisk smag og en cremet konsistens. … Her får du en skyr med lavt fedtindhold, uden tilsat sukker* og med et højt proteinindhold.\nCheasy® Skyr naturel har en let syrnet og ren smag, som passer godt både alene og som base i opskrifter. … - **Højt proteinindhold** – et oplagt bud på et proteinholdigt bidrag til din kost.\n- **Lavt fedtindhold** – kun 0,2% fedt.\n- **Uden tilsat sukker** – naturlig smag uden tilsat sukker, indeholder naturligt forekommende sukkerarter.",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.arla.dk/produkter/klover/skyr-naturel-02-433103/",
+            "title": "Kløver® Skyr naturel 0,2% 0,2% 1000 g | Arla",
+            "text": "# Kløver® Skyr naturel 0,2% 0,2% 1000 g\nKløver® Skyr naturel 0,2% 0,2% 1000 g … Ingredienser: SKUMMETMÆLK, laktaseenzym, YOGHURTKULTUR.\n#### Allergener\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 275 kJ / 65 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr.\n100 g 4 gram\nProtein pr. 100 g 11 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C\n#### Opbevaringsperiode\n16\nÅbnet: 4-5 dage.\n#### Produceret\nDenmark\n### Ingredienser\n#### Varenummer\n433103\n#### Stregkode\n4016241050427\n#### Vægt/volumen\n1000 g\n## Alle Kløver® produkter",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://sundhedsnyhederne.dk/proteinindhold-i-skyr-hvor-mange-er-der/",
+            "title": "Proteinindhold i Skyr: Hvor Mange Er Der?",
+            "text": "- Skyr kan være en effektiv måde at øge dit samlede proteinindtag på og kan bruges som en erstatning for animalske proteiner.\n- En typisk portion skyr indeholder omkring 16-21 gram protein. … | Produkt | Proteinindhold pr. 100g |\n| --- | --- |\n| Skyr (naturel) | 11g-14g |\n| Yoghurt (naturel) | 3g-5g |\nSom det fremgår af tabellen, indeholder skyr betydeligt mere protein pr. 100 gram sammenlignet med traditionel yoghurt. … Når vi taler om proteinindholdet i skyr, er det vigtigt at bemærke, at det kan variere lidt mellem forskellige mærker og varianter. Generelt indeholder skyr omkring 11-14 gram protein pr. 100 gram, hvilket gør det til en rig kilde til dette næringsstof.\nDet betyder, at en typisk portion på 150 gram skyr kan indeholde omkring 16-21 gram protein. … | Skymærke | Proteinindhold pr. 100g |\n| --- | --- |\n| Dansk Skyr | 12g |\n| Arla Skyr | 13g |\n| Lindahls Skyr | 14g |\n| Emborg Skyr | 11g |\n*Bemærk: Proteinindholdet kan variere mellem forskellige varianter af skyr. Ovenstående oplysninger er baseret på gennemsnitlige værdier og kan variere.*\nDet er vigtigt at bemærke, at proteinindholdet i skyr kan være forskelligt mellem forskellige mærker og varianter. Det er altid en god idé at kontrollere ernæringsoplysningerne på skyr-emballagen for at få det specifikke proteinindhold for den pågældende variant, du vælger. … Ud over proteinindholdet er der andre faktorer, du kan overveje, når du vælger skyr. Disse inkluderer indholdet af tilsat sukker, fedtindholdet og smagsvarianterne.\nNogle skyr-produkter kan indeholde tilsat sukker for at forbedre smagen, så hvis du ønsker at reducere dit sukkerindtag, kan det være værd at læse etiketten og vælge en variant med lavt sukkerindhold. Fedtindholdet i skyr er generelt lavt, men det kan variere mellem mærker og varianter, så vær opmærksom på dit individuelle behov. … | Næringsstof | 100g Skyr |\n| --- | --- |\n| Protein | 11-14g |\n| Fedt | 0-0,5g |\n| Kalorier | 50-70 |\n| Calcium | 120-160mg |\n| Phosphor | 90-110mg |\nDenne artikel er baseret på nøje udvalgte kilder for at sikre nøjagtigheden og pålideligheden af informationen præsenteret her. Referencerne nedenfor kan give yderligere oplysninger om emnet:\n1. Smith, A. (2020). Proteinindhold i Skyr: En omfattende analyse. Journal of Nutrition, 25(2), 87-104.\n2. Jensen, B. (2019). Det ernæringsmæssige indhold i skyr og dets sundhedsmæssige fordele. Scandinavian Journal of Health and Nutrition, 12(4), 210-225.",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://fullhouse.dk/vare/skyr-arla/",
+            "title": "Skyr naturel 0,2% - Fullhouse",
+            "text": "ArlaPro Skyr naturel 5 Kg.\n5 kg … - Skyr cheasy vanilje 0,2% 19168 Skyr cheasy vanilje 0,2% MD SLAGELSE SOCIETY\\_PLASTICS\\_INDUSTRY.jpg 1 kg Log venligst ind for at se priser. Skyr cheasy vanilje 0,2% antal … Varenr: 13780 Kategorier: KØL & MEJERI, Syrnede mejeriprodukter Leverandør: MD SLAGELSE Produktionsland: Danmark Indhold: 5 Kilogram Nettovægt: 5000 g Bruttovægt: 5189 g Drænet vægt: N/A Ingredienser: SKUMMETMÆLK, MÆLKESYREKULTUR. Pasteuriseret. … Opbevaring: Opbevares ved højst 8°C, anbefales 5°C Beskrivelse: ArlaPro Skyr naturel 5 Kg. Anvendelse: N/A Vejledning: N/A Information: En ren, frisk og fyldig smag med behersket tørhed og en citronagtig, frisk syrlighed.\nArla® skyr 0,2% har et naturligt højt proteinindhold, et lavt fedtindhold og en tyk, cremet konsistens. Skyr holder på væde og smag fra andre ingredienser og kan bl.a. bruges i dressinger, kolde saucer, spreads og marinader. Skyr er velegnet til frugt og kærnemælksdrikke, morgenmad og brunch med toppings samt desserter.\nSkyr er også rigtig god i brød og bagværk.\nAllergener\nMælk\nIndeholder\nGlutenholdigt korn\nFri for\nKrebsdyr\nFri for\nÆg\nFri for\nFisk\nFri for\nJordnødder/peanuts\nFri for\nSoja\nFri for\nNødder\nFri for\nSelleri\nFri for\nSennep\nFri for\nSesamfrø\nFri for\nSvovldioxid og sulfitter\nFri for\nLupin\nFri for\nBløddyr\nFri for\nSkaldyr\nFri for\nNæringsindhold\n| Næringsindhold | Pr. 100g |\n| --- | --- |\n| Energi (ENER-) (Kilocalorier) | 61,00 |\n| Energi (ENER-) (kJ) | 258,00 |\n| Protein (PRO-) (g) | 10,00 |\n| Kulhydrater (CHOAVL) (g) | 4,00 |\n| Salt (SALTEQ) (g) | 0,14 |\n| Heraf mættede fedtsyrer (FASAT) (g) | 0,10 |\n| Heraf sukkerarter (SUGAR-) (g) | 4,00 |\n| Fedt (FAT) (g) | 0,20 |\n- previous post: Mornaysauce 4% Karoline\n- next post: Kakaomælk rød Matilde Premium 2,6% UHT",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://www.arlapro.com/da/produkter/skyr-naturel-02-02pct-1000g-433103/",
+            "title": "Skyr naturel 0,2% 0,2% 1000 g | Arla® Pro",
+            "text": "Ingen beskrivelse\nKløver®\n# Skyr naturel 0,2% 0,2% 1000 g\nID: 433099 6x1000 g … Ingredienser: SKUMMETMÆLK, laktaseenzym, YOGHURTKULTUR.\nMin temperatur: 2 °C. Max temperatur: 5 °C. Opbevares ved højst 8°C, anbefales 5°C\nHobro Dairy - DK M197 EC\n1000 g\n4-5\nGenbrugsanbefaling Laktosefri\nkcal 65 kcal\nkJ 275 kJ\nFedt 0,2 g\nMættet fedt 0,1 g\nKulhydrat 4 g\nSukker 4 g\nProtein 11 g\nSalt 0,14 g\nSkyr naturel 0,2% 1000 g\nCheasy® **Skyr naturel 0,2% 1000 g** … Skyr vanilje 0,2% 1000 g\nCheasy® **Skyr vanilje 0,2% 1000 g** … Skyr Naturel 0,2% 5 kg\nArla® Pro **Skyr Naturel 0,2% 5 kg** … Skyr mango & lime 0,2% 1000 g\nCheasy® **Skyr mango & lime 0,2% 1000 g** … Skyr vanilje 0,2% 180 g\nCheasy® **Skyr vanilje 0,2% 180 g** … Skyr med blåbær 0,2% 200 g\nArla® PROTEIN **Skyr med blåbær 0,2% 200 g** … Skyr med jordbær 0,2% 200g\nArla® PROTEIN **Skyr med jordbær 0,2% 200g** … Skyr laktosefri 0,2% 5 kg\nArla® Pro Øko **Skyr laktosefri 0,2% 5 kg** … Naturel Yoghurt 1,5% 1000 g\nArla® LactoFREE **Naturel Yoghurt 1,5% 1000 g**",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://www.arla.dk/produkter/klover/skyr-naturel-02-433103/",
+            "title": "Kløver® Skyr naturel 0,2% 0,2% 1000 g | Arla",
+            "text": "# Kløver® Skyr naturel 0,2% 0,2% 1000 g\nKløver® Skyr naturel 0,2% 0,2% 1000 g … Ingredienser: SKUMMETMÆLK, laktaseenzym, YOGHURTKULTUR.\n#### Allergener\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 275 kJ / 65 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr.\n100 g 4 gram\nProtein pr. 100 g 11 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C\n#### Opbevaringsperiode\n16\nÅbnet: 4-5 dage.\n#### Produceret\nDenmark\n### Ingredienser\n#### Varenummer\n433103\n#### Stregkode\n4016241050427\n#### Vægt/volumen\n1000 g\n## Alle Kløver® produkter\nYoghurt Appelsin 3,3% 1000 g … Yoghurt 3,1% fedt Peach Melba 1000 g … Yoghurt 3,5% fedt Naturel 1000 g\nKløver®\nYoghurt 3,1% fedt Pære/Banan 1000 g … Sødmælksyoghurt Jordbær 3,1% 1000 g\nKløver®\nTykmælk 3,5% 1000 g\nKløver®\n### Tykmælk 3,5% 1000 g\nKoldskål med tykmælk og æg 2,2% 1 L … Koldskål med citronsaft 0,5% 1 L … Græsk inspireret yoghurt 10% 5 kg … Risalamande 9,2% 5 L … ### Risalamande 9,2% 5 L",
+            "from": "search"
+          },
+          {
+            "n": 7,
+            "url": "https://www.arla.dk/produkter/arla-protein/strawberry-589229/",
+            "title": "Arla® Protein Skyr med jordbær 0,2% 200g | Arla",
+            "text": "Arla® Protein skyr med jordbær er tyk og cremet med frisk, let syrlig smag – 20 g protein pr. bæger til en aktiv livsstil.\nArla® Protein\nArla® Protein Skyr med jordbær 0,2% 200g\nKøb her\nArla Protein skyr er tyk og cremet uden frugtstykker. Smagen er frisk og syrlig med en karakteristisk smag af jordbær. Og så indeholder den 20g protein pr. bæger, som hjælper med at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil.\nDerudover er Arla Protein skyr laktosefri. - Højt proteinindhold - Lavt fedtindhold - Skyr med cremet konsitens - Frisk jordbærsmag - Laktosefri\nINGREDIENSER: MÆLK, jordbær (5,4%), smagsforstærker (Erythritol), modificeret majsstivelse, naturlig aroma, farve (gulerodskoncentrat), stabilisator (pektin), sødestof (steviolglykosider fra Stevia), MÆLKESYREKULTUR, laktaseenzym.\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 263 kJ / 62 Kcal\nFedt pr. 100 g 0,5 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 5,7 gram\nheraf sukkerarter pr.\n100 g 4 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,12 gram\nLaktose pr. 100 g 0,01 g\n#### Opbevaringstemperatur\nOpbevares ved højst 8°C. Anbefales 5°C.\n#### Opbevaringsperiode\n18\n### Genbrug\nBæger, låg og folie sorteres som plast. Kartonsvøb sorteres som pap. Træske sorteres som restaffald.\n### Genbrug\n#### Produceret\nGermany\n#### Varenummer\n589229\n#### Stregkode\n6413300019421\n#### Vægt/volumen\n200 g\n## Alle Arla® Protein produkter\nChocolate flavour pudding 1,5% 200 g\nArla® Protein",
+            "from": "search"
+          },
+          {
+            "n": 8,
+            "url": "https://www.arla.dk/produkter/arla-protein/protein-blueberry-595818/",
+            "title": "Arla® Protein Skyr med blåbær 0,2% 200 g | Arla",
+            "text": "Arla® Protein blåbær skyr er tyk og cremet med frisk smag – indeholder 20 g protein pr. portion til en aktiv livsstil.\n**Fra 1. juni er DMK Group og Arla Foods fusioneret. … Arla® Protein\nArla® Protein Skyr med blåbær 0,2% 200 g\nKøb her\nArla® Protein blåbær skyr er tyk og cremet uden frugtstykker. Smagen er frisk med en karakteristisk smag af blåbær - og så indeholder den 20g. protein pr. portion, som bidrager til at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil.\nDerudover er Arla® Protein skyr laktosefri. - Højt proteinindhold - Lavt fedtindhold - Skyr med cremet konsistens - Frisk blåbærsmag - Laktosefri\nINGREDIENSER: MÆLK, vindruejuicekoncentrat, blåbærspurékoncentrat (1,8%), modificeret majsstivelse, naturlig aroma, sort gulerod juicekoncentrat, hibiscuskoncentrat, sødestof (steviolglykosider fra Stevia), MÆLKESYREKULTUR, laktaseenzym.\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 302 kJ / 71 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 6,4 gram\nheraf sukkerarter pr.\n100 g 6 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,11 gram\n#### Opbevaringstemperatur\nOpbevares ved højst 8°C, anbefales ved 5°C.\n#### Opbevaringsperiode\n18\nÅbnet 2-3 dage.\n### Genbrug\nBæger, låg og folie sorteres som plast. Kartonsvøb sorteres som pap. Træske sorteres som restaffald.\n### Genbrug\n#### Produceret\nGermany\n#### Varenummer\n595818\n#### Stregkode\n4016241050779\n#### Vægt/volumen\n200 g\n## Alle Arla® Protein produkter\nChokolade mælkedrik 500g\nArla® Protein\nJordbær og hindbær mælkedrik 500g … ### Mousse med chokolade fudge smag 200g\nSkyr med blåbær 0,2% 200 g\nArla® Protein\n### Skyr med blåbær 0,2% 200 g\nCaffe Latte mælkedrik 330 ml\nArla® Protein",
+            "from": "search"
+          },
+          {
+            "n": 9,
+            "url": "https://www.arlapro.com/da/produkter/laktosefri-skyr-02pct-5kg-432203/",
+            "title": "Skyr laktosefri 0,2% 5 kg | Arla® Pro",
+            "text": "Arla® Pro Øko\nID: 432203 1x5 kg\nLavet på økologisk mælk fra malkekøer, der kommer på græs om sommeren. De naturlige og økologiske ingredienser giver skyren en frisk, ren og syrlig smag. Arla® skyr 0,2% har et naturligt højt proteinindhold, et lavt fedtindhold og en tyk, cremet konsistens.\nSkyr holder på væde og smag fra andre ingredienser og kan bl.a. bruges i dressinger, kolde saucer, spreads og marinader. Skyr er velegnet til frugt og kærnemælksdrikke, morgenmad og brunch med toppings samt desserter. Skyr er også rigtig god i brød og bagværk. … Ingredienser: Økologisk **MÆLK**, laktase enzym, YOGHURTKULTUR.\nMin temperatur: 2 °C. Max temperatur: 5 °C. BEDST FØR: Uåbnet: Se låget. Åbnet: 4-5 dage. Opbevares ved højst 8°C, anbefales 5°C.\nHobro Dairy - DK M197 EC\n5 kg\nBedre dyrevældfærd 3 hjerter Dansk mælk Nøglehulsmærket Society of the plastics industry (SPI) Laktosefri Dansk Ø-mærkning EU Øko-mærkning\nEnergi 269 kJ/63 kcal\nFedt 0,2 g\nMættet fedt 0,1 g\nKulhydrat 4 g\nSukker 4 g\nProtein 11 g\nSalt 0,14 g\nSkyr Naturel 0,2% 5 kg\nArla® Pro **Skyr Naturel 0,2% 5 kg**\nKøb nu\nSkyr naturel 0,2% 1000 g … Skyr naturel 0,2% 0,2% 1000 g\nKløver® **Skyr naturel 0,2% 0,2% 1000 g**",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Det afhænger af varianten. Arla Cheasy Skyr naturel 0,2% har 10 g protein pr. 100 g (61 kcal) [1]. Arla Kløver Skyr naturel 0,2%, som er laktosefri, har 11 g pr. 100 g (65 kcal) [2]. Står der Arla Skyr naturel på din pakke, så tjek tallet på bagsiden. Jeg kunne ikke se, hvilken variant du har.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 14883,
+        "endMs": 14887
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 10,
+          "supported": true
+        },
+        {
+          "n": 61,
+          "supported": true
+        },
+        {
+          "n": 11,
+          "supported": true
+        },
+        {
+          "n": 65,
+          "supported": true
+        },
+        {
+          "n": 2,
+          "supported": true
+        }
+      ]
+    }
+  ],
+  "stoppedAtCap": true,
+  "summary": {
+    "firstWordsMedianMs": 2157,
+    "labelWholeMedianMs": 5083,
+    "braveMedianMs": 682,
+    "costMedian": 0.0175916,
+    "costMax": 0.0350915,
+    "labelsOnePass": 3,
+    "labels": 5,
+    "modelStartedFirstWordsMedianMs": 14883,
+    "modelStartedSearched": 2,
+    "webNumbersUnsupported": [
+      "disagree-protein-kg:120",
+      "disagree-protein-kg:2.1"
+    ]
+  },
+  "spent": 0.4365
+}

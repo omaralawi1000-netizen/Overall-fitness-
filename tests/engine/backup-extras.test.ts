@@ -3,7 +3,7 @@
  * at one cut-off; read back by this build, and still readable (records only) by a build that doesn't know the extras.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { exportBackup, parseBackup, type BackupFile } from '../../src/engine/backup';
+import { exportBackup, parseBackup, restore, type BackupFile } from '../../src/engine/backup';
 import { bringIn, readBackupFile } from '../../src/engine/backupFile';
 import type { Engine } from '../../src/engine/engine';
 import { ReferenceCore, type JournalLine } from '../../src/contracts/journal';
@@ -93,7 +93,7 @@ describe('the fuller backup file', () => {
     const to = await eng();
     const plan = await readBackupFile(to, JSON.stringify(b), o);
     if (!plan.ok || plan.kind !== 'aven2') throw new Error(plan.lines.join(' '));
-    expect(plan.lines.join(' ')).toMatch(/3 steps of a workout/);
+    expect(plan.lines.join(' ')).toMatch(/1 step of a workout not yet in history/) // the two history held are in the file's records;
     const r = await bringIn(to, plan);
     expect(r.status).toBe('saved');
     expect(r.journal?.w1).toEqual({ through: 3 });
@@ -104,5 +104,22 @@ describe('the fuller backup file', () => {
     if (!again.ok) throw new Error('again');
     await bringIn(to, again);
     expect(to.allRecords().filter((x) => x.kind === 'set' && (x as { done?: unknown }).done && !x.deleted)).toHaveLength(2);
+  });
+
+  it('cut off just before the waiting steps went in: the same file still has something to bring, and then nothing (Codex\'s list, 31)', async () => {
+    const lines = coreLines(), old = await eng();
+    await recordJournal(old, lines.slice(0, 2), { tz: TZ });
+    const b = await exportBackup(old, new Date('2026-11-02T17:00:00Z'), () => ({ journal: lines }));
+    const to = await eng(), read = async () => { const p = await readBackupFile(to, JSON.stringify(b), o); if (!p.ok) throw new Error('unreadable'); return p; };
+    await restore(to, b, 'merge'); // and then the app was gone
+    const plan = await read();
+    expect(plan.writes).toBe(1);
+    expect(plan.lines.join(' ')).toMatch(/1 step of a workout not yet in history/);
+    expect(await bringIn(to, plan)).toMatchObject({ status: 'noop', steps: 1 });
+    expect(to.allRecords().filter((x) => x.kind === 'set' && !!x.done && !x.deleted).map((x) => x.id).sort()).toEqual(['s1', 's2']);
+    const again = await read();
+    expect(again.writes).toBe(0);
+    expect(again.lines.join(' ')).not.toMatch(/not yet in history/);
+    expect(await bringIn(to, again)).not.toHaveProperty('steps');
   });
 });

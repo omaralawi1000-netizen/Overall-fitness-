@@ -25,6 +25,10 @@ export const press = {
   releaseMs: 150,
 } as const;
 
+/** How long a note stands. With a button (Undo, Open) it is one length in the whole app, Home's pill too: time to read the
+ *  line, see that it is wrong and reach for it with one tired hand (on the OnePlus the old eight seconds felt short, 24 Dec). */
+export const note = { plainMs: 4000, buttonMs: 10_000 } as const;
+
 export const enter = {
   /** Sheets, menus and cards grow out of what was tapped, from this scale and opacity 0. Never from 0, never from the centre. */
   scale: 0.97,

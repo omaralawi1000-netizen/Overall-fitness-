@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Rest over", its reminders and, on the locked phone, the workout itself as Android shows them folded: what happened, the next set, and Done beside it, since a
+     folded notification hides its own buttons (Surfaces.kt, `lines`). In a rest the first line has the time left. Unfolded, Android draws the buttons, and a reminder shows
+     how long the rest is over there. At most 48 dp high, Android's limit, and the weight and
+     reps always whole, with big letters and in Danish too: hence no padding around the letters, little beside Done, and a
+     second line that gets smaller before it is cut. The text takes Android's own notification
+     styles, and the button a grey that is seen on light and dark, so both follow the phone. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+    <TextView android:id="@+id/aven_next_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" />
+    <Chronometer android:id="@+id/aven_next_left" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone"
+      android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:fontFeatureSettings="tnum" />
+    <TextView android:id="@+id/aven_next_text" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textAppearance="@android:style/TextAppearance.Material.Notification" android:maxLines="1" android:ellipsize="end"
+      android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="14sp" android:includeFontPadding="false" />
+  </LinearLayout>
+  <Chronometer android:id="@+id/aven_next_over" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+    android:singleLine="true" android:visibility="gone" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+  <TextView android:id="@+id/aven_next_done" android:layout_width="wrap_content" android:layout_height="44dp" android:layout_marginStart="8dp"
+    android:minWidth="80dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:singleLine="true"
+    android:background="@drawable/aven_next_button" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+</LinearLayout>

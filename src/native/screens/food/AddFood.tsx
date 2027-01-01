@@ -1,13 +1,16 @@
 // Adding food, in the app's sheet (nav.openSheet): search → amount → logged, with the scanner, your own food and a
 // recipe as further pages. Pages slide in from the right and back on the sheet's spring; the sheet follows the finger.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Linking, StyleSheet, Text, View } from 'react-native';
 import Animated, { useSharedValue, withSpring, type EntryAnimationsValues, type ExitAnimationsValues } from 'react-native-reanimated';
 import type { AnyRecord, FoodItem, FoodLog } from '../../../engine/model';
 import { addOwnFood, addRecipe, changeItem, itemFood, itemFoods, logMeal, removeItem, savedItems } from '../../../food/items';
 import { changeFood, logFoods, removeFoods, type LogItem, type Quantity } from '../../../food/log';
-import { foodById } from '../../../food/library';
-import { preview, settingsOf, startQty, todayKey } from '../../../food/day';
+import { loggedName } from '../../../food/library';
+import { mealName, preview, settingsOf, startQty, todayKey } from '../../../food/day';
+import { keyOf } from '../../../food/recent';
+import { allowAgain, eatenFoods, lessonsIn, lineAmount, lineOf, linesOf, logAgain, refuse, saidNoTo, slotOf, threeFor, without, type Line, type UsualMeal } from '../../../home/usual';
+import { foodOfLog, qtyOfLog, whenEaten } from '../../../food/again';
 import type { Food } from '../../../food/types';
 import { springs } from '../../../motion/tokens';
 import { openSheet, toast } from '../../nav';
@@ -19,13 +22,17 @@ import { Amount } from './Amount';
 import { cookedGrams, emptyRecipe, OwnFood, Recipe, type RecipeDraft } from './Forms';
 import { lastError, run, tz, useFoodData, useSearchContext } from './data';
 import { Scan } from './Scan';
-import { Search } from './Search';
+import { Search, type Left } from './Search';
+import { ReadyMeal } from './ReadyMeal';
+import { drafts, keep } from './drafts';
 import { useFoodLook } from './look';
 
 export type Page =
   | { kind: 'search' }
   | { kind: 'amount'; food: Food; qty?: Quantity; meal?: string }
   | { kind: 'edit'; rec: FoodLog; food: Food; rebuilt: boolean }
+  | { kind: 'meal'; m: UsualMeal }
+  | { kind: 'mealAmount'; rec: FoodLog; food: Food; rebuilt: boolean }
   | { kind: 'scan'; pick?: boolean }
   | { kind: 'own'; name?: string; barcode?: string; item?: FoodItem; pick?: boolean }
   | { kind: 'recipe' }
@@ -33,44 +40,20 @@ export type Page =
   | { kind: 'pickAmount'; food: Food };
 
 const TITLES: Record<Page['kind'], string> = {
-  search: 'Add food', amount: 'How much', edit: 'Change', scan: 'Scan a barcode', own: 'Your own food', recipe: 'New recipe', pickSearch: 'Add an ingredient', pickAmount: 'How much',
+  search: 'Add food', amount: 'How much', edit: 'Change', meal: '', mealAmount: 'How much', scan: 'Scan a barcode', own: 'Your own food', recipe: 'New recipe', pickSearch: 'Add an ingredient', pickAmount: 'How much',
 };
-
-/** A logged food back as the food it came from, to change its amount on the dial. `rebuilt` when it was worked out
- *  from the log itself (gone from the library, or changed since so the logged amount no longer fits it, like an own
- *  food switched from grams to millilitres): changeFood is then handed that food. */
-export function foodOfLog(rec: FoodLog, records: AnyRecord[]): { food: Food; rebuilt: boolean } | null {
-  if (rec.foodRef) {
-    const own = savedItems(records).find((i) => i.id === rec.foodRef);
-    const f = own ? itemFood(own) : foodById(rec.foodRef);
-    const q = f && qtyOfLog(rec, f);
-    if (f && q && preview(f, q)) return { food: f, rebuilt: false };
-  }
-  // gone from the library (an old import, an AI estimate): its numbers per 100 from what was logged, when grams are known
-  const amount = rec.grams ?? rec.ml;
-  if (!amount) return null;
-  const per100 = Object.fromEntries(Object.entries(rec.nutrients).map(([k, v]) => [k, Math.round(((v as number) * 100 / amount) * 10) / 10]));
-  const food: Food = { id: rec.foodRef ?? `log:${rec.id}`, name: rec.name, source: rec.dataSource === 'off' ? 'product' : 'own', basis: rec.grams !== undefined ? 'g' : 'ml', per100, portions: [], ...(rec.estimated ? { estimated: true } : {}) };
-  return { food, rebuilt: true };
-}
-/** What's on the dial for a logged food: grams as logged, or its portion; null when the food's own unit wasn't logged. */
-function qtyOfLog(rec: FoodLog, food: Food): Quantity | null {
-  const p = rec.portion;
-  if (p.unit === 'g' || p.unit === 'ml') return { amount: p.amount, unit: p.unit };
-  const match = food.portions.find((x) => (x.labelDa ?? x.label) === p.label || x.label === p.label);
-  if (p.unit === 'portion' && match) return { amount: p.amount, unit: 'portion', portionId: match.id };
-  // the amount in the food's own unit (an ml food's logged ml, never its grams labelled as ml)
-  const amount = food.basis === 'ml' ? rec.ml : rec.grams;
-  return amount && amount > 0 ? { amount, unit: food.basis } : null;
-}
-
-/** Where a food logged on another day is placed in time: the meal's usual hour that day. */
-const MEAL_HOUR: Record<string, number> = { breakfast: 8, lunch: 12, snack: 15, dinner: 18 };
 
 /** Open the add-food sheet: on a meal, on a day (today when none), at a page (search when none). */
 export function openAddFood(o: { meal: string; day?: string; first?: Page }) {
   // tall: the whole height at once, and it stays put when the keyboard opens (the keyboard covers its lower part)
   openSheet((close) => <AddFood first={o.first ?? { kind: 'search' }} meal={o.meal} day={o.day} close={close} />, { tall: true });
+}
+
+/** Open a logged food to change it, from Food or from a day in Your log. */
+export function openLoggedFood(rec: FoodLog, day: string, records: AnyRecord[]) {
+  const found = foodOfLog(rec, records);
+  if (found) openAddFood({ meal: rec.meal, day, first: { kind: 'edit', rec, ...found } });
+  else said(`${loggedName(rec)} can't be changed here: it was logged without grams`);
 }
 
 /** A change was made: say it, with Undo when there is one (the app's note above the tab bar). */
@@ -81,23 +64,39 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   const ink = look.ink;
   const { engine, records } = useFoodData();
   const onUndoable = said;
-  const onClose = close;
+  // once it is closing nothing more is logged: two quick taps on Log are one food
+  const shut = useRef(false);
+  const onClose = useCallback(() => { shut.current = true; close(); }, [close]);
   const [stack, setStack] = useState<Page[]>([first]);
-  const dirSV = useSharedValue(1);
+  // 0 for the first page: it comes up with the sheet and doesn't slide in from the side as well
+  const dirSV = useSharedValue(0);
   const setDir = (d: 1 | -1) => { dirSV.value = d; };
-  const [recipe, setRecipe] = useState<RecipeDraft>(emptyRecipe);
-  const ctx = useSearchContext(records);
-  const page = stack[stack.length - 1];
+  const [recipe, setRecipe] = useState<RecipeDraft>(() => drafts().recipe ?? emptyRecipe());
+  useEffect(() => { if (recipe !== drafts().recipe) keep({ recipe }); }, [recipe]);
+  const ctx = useSearchContext(records, meal);
+  const page = stack[stack.length - 1], forMeal = stack.some((p) => p.kind === 'meal');
   const [error, setError] = useState('');
-  // when a food is logged: now on today (by the day start in settings, so 02:00 with a 04:00 start is still
-  // yesterday), else the meal's usual hour on the chosen day
-  const dayStartHour = settingsOf(records)?.dayStartHour ?? 0;
-  const when = useCallback(() => {
-    const now = Date.now();
-    if (!day || day === todayKey(now, tz(), records)) return { at: now, tz: tz(), dayStartHour };
-    const [y, m, d] = day.split('-').map(Number);
-    return { at: new Date(y, m - 1, d, Math.max(MEAL_HOUR[meal] ?? 12, dayStartHour)).getTime(), tz: tz(), dayStartHour };
-  }, [day, meal, records, dayStartHour]);
+  const when = useCallback((into = meal) => whenEaten(into, day, records, Date.now(), tz()), [day, meal, records]);
+
+  // up to three whole meals to pick from. They stay as they are while the sheet is open, whatever is logged meanwhile: a row
+  // that goes moves the others under the finger. Only their own no takes one out, and its Undo brings it back
+  const into = day ?? todayKey(Date.now(), tz(), records), dayStart = settingsOf(records)?.dayStartHour ?? 0, nos = lessonsIn(records).length;
+  const three = useMemo(() => (engine ? threeFor(records, into, meal, tz(), dayStart) : []), [engine, nos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const refused = useMemo(() => saidNoTo(records, into, meal, dayStart), [nos, into, meal]); // eslint-disable-line react-hooks/exhaustive-deps
+  // how each search was left (its tab, its words, what was found online): Back from a page above it comes back to the same
+  const left = useRef(new WeakMap<Page, Left>()).current;
+  // the one that is open, as it would be logged: kept here, so it is still there after a page above it
+  const [ready, setReady] = useState<{ mine: Line[]; also: Line[] }>({ mine: [], also: [] });
+  const openMeal = (m: UsualMeal) => {
+    // a part of it they added with a + meanwhile isn't offered twice
+    const rest = m.slot === 'snack' ? m : without(m, eatenFoods(records, dayStart).filter((f) => f.day === into && slotOf(f.food) === m.slot).map((f) => f.food));
+    if (!rest) { setError('You have logged all of it already.'); return; }
+    setReady(linesOf(rest, records, into, dayStart));
+    push({ kind: 'meal', m: rest });
+  };
+  /** A line of it changed; `f` gives the new one. */
+  const line = (id: string, f: (l: Line) => Line) => setReady((r) => { const on = (ls: Line[]) => ls.map((l) => (l.food.id === id ? f(l) : l)); return { mine: on(r.mine), also: on(r.also) }; });
+  const putIn = (food: FoodLog) => { const was = [...ready.mine, ...ready.also].find((l) => keyOf(l.food) === keyOf(food)); if (was) line(was.food.id, () => ({ food: { ...food, id: was.food.id }, on: true })); else setReady((r) => ({ ...r, mine: [...r.mine, { food, on: true }] })); };
 
   const push = (p: Page) => { setError(''); setDir(1); setStack((s) => [...s, p]); };
   const back = useCallback(() => { setError(''); if (stack.length > 1) { setDir(-1); setStack((s) => s.slice(0, -1)); } else onClose(); }, [stack.length, onClose]);
@@ -111,7 +110,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   }, [stack.length, back]);
 
   const done = (ok: boolean) => { if (ok) onClose(); else setError(lastError); };
-  const log = (items: LogItem[]) => done(run(engine, logFoods(items, when()), onUndoable));
+  const log = (items: LogItem[]) => shut.current || done(run(engine, logFoods(items, when(items[0]?.meal)), onUndoable));
 
   // Pages slide like pushed screens. The direction is read when each slide starts (a shared value set before the
   // stack changes), because a page that leaves keeps the exit it was given when it last rendered.
@@ -127,8 +126,8 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   }, [dirSV]);
 
   const header = (
-    <SheetHeader title={TITLES[page.kind]} onClose={onClose} left={stack.length > 1 ? (
-      <Press label="Back" onPress={back} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: ink.track, alignItems: 'center', justifyContent: 'center' }}>
+    <SheetHeader title={page.kind === 'meal' ? mealName(page.m.slot) : forMeal && page.kind === 'pickSearch' ? 'Add another food' : TITLES[page.kind]} onClose={onClose} left={stack.length > 1 ? (
+      <Press on="fixed" label="Back" onPress={back} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: ink.track, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="back" color={ink.ink} size={22} />
       </Press>
     ) : undefined} />
@@ -140,7 +139,9 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
       case 'pickSearch': {
         const pick = page.kind === 'pickSearch';
         return (
-          <Search look={look} records={records} ctx={ctx} pickOnly={pick}
+          <Search look={look} records={records} ctx={ctx} pickOnly={pick ? (forMeal ? 'a food' : 'an ingredient') : undefined}
+            three={pick ? undefined : { meals: three, onOpen: openMeal, refused, onAgain: (no) => { if (!run(engine, allowAgain(no, records), onUndoable)) setError(lastError); } }}
+            was={left.get(page)} onLeft={(l) => left.set(page, l)}
             onPick={(f) => push(pick ? { kind: 'pickAmount', food: f } : { kind: 'amount', food: f })}
             onQuickLog={(usual) => {
               // your own food or recipe with its numbers as they are now (the usual row is built from the log)
@@ -148,7 +149,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
               if (!run(engine, logFoods([{ food: f, qty: startQty(f, records), meal }], when()), onUndoable)) setError(lastError);
             }}
             onLogWords={(items) => log(items.map((i) => ({ ...i, meal: i.meal ?? meal })))}
-            onLogMeal={(m) => done(run(engine, logMeal(m, { ...when(), meal }), onUndoable))}
+            onLogMeal={(m) => shut.current || done(run(engine, logMeal(m, { ...when(), meal }), onUndoable))}
             onScan={() => push({ kind: 'scan', pick })}
             onNewFood={(name) => push({ kind: 'own', pick, ...(name ? { name } : {}) })}
             onNewRecipe={() => push({ kind: 'recipe' })}
@@ -182,12 +183,27 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
             done(run(engine, changeFood(page.rec, { qty, meal: m, ...(page.rebuilt ? { food: page.food } : {}) }, { foods: itemFoods(records) }), onUndoable));
           }} />;
       }
+      case 'meal':
+        return <ReadyMeal m={page.m} {...ready} today={todayKey(Date.now(), tz(), records)} look={look}
+          onToggle={(f) => line(f.id, (l) => ({ ...l, on: !l.on }))}
+          // one that was logged without grams has no other amount to give it: its row is its tick
+          onAmount={(f) => { const found = foodOfLog(f, records); if (found) push({ kind: 'mealAmount', rec: f, ...found }); else line(f.id, (l) => ({ ...l, on: !l.on })); }}
+          onAdd={() => push({ kind: 'pickSearch' })}
+          onLog={() => { if (!shut.current) done(run(engine, logAgain([...ready.mine, ...ready.also].filter((l) => l.on).map((l) => l.food), { day: into, meal }, when(), 'three', page.m.refs), onUndoable)); }}
+          onNo={(no) => { if (run(engine, refuse(page.m, no), onUndoable)) back(); else setError(lastError); }} />;
+      case 'mealAmount':
+        return <Amount food={page.food} initial={qtyOfLog(page.rec, page.food) ?? { amount: 100, unit: page.food.basis }} meal={meal} mode="pick" pickLabel="Done" look={look}
+          onDone={(qty) => {
+            const food = lineAmount(page.rec, qty, { foods: itemFoods(records), ...(page.rebuilt ? { food: page.food } : {}) });
+            if ('error' in food) { setError(`${food.error}.`); return; }
+            line(page.rec.id, () => ({ food, on: true })); back();
+          }} />;
       case 'scan':
         return <Scan look={look} own={itemFoods(records)} onFound={(f) => push(page.pick ? { kind: 'pickAmount', food: f } : { kind: 'amount', food: f })}
           onAddOwn={(code) => push({ kind: 'own', barcode: code, pick: page.pick })}
           onSettings={() => { void Linking.openSettings(); }} />;
       case 'own':
-        return <OwnFood look={look} initial={page.item} name={page.name} barcode={page.barcode} onSave={(input) => {
+        return <OwnFood look={look} draft={drafts().own} onDraft={(own) => keep({ own })} initial={page.item} name={page.name} barcode={page.barcode} onSave={(input) => {
           if (page.item) {
             const r = changeItem(page.item, input);
             if ('error' in r) return r.error;
@@ -198,6 +214,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
           const r = addOwnFood(input);
           if ('error' in r) return r.error;
           run(engine, r.action, onUndoable);
+          keep({ own: undefined });
           // straight on to logging it: the new food as the library will show it
           const f = itemFood({ id: r.id, kind: 'foodItem', type: 'own', ...(r.action.ops[0] as { record: object }).record } as FoodItem);
           if (f) { setDir(1); setStack((s) => [...s.slice(0, -1), page.pick ? { kind: 'pickAmount', food: f } : { kind: 'amount', food: f }]); } else back();
@@ -213,8 +230,11 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
           back();
         }} />;
       case 'pickAmount':
-        return <Amount food={page.food} initial={startQty(page.food, records)} meal={meal} mode="pick" look={look}
-          onDone={(qty) => { setRecipe((d) => ({ ...d, items: [...d.items, { food: page.food, qty }] })); backTo('recipe'); }} />;
+        return <Amount food={page.food} initial={startQty(page.food, records)} meal={meal} mode="pick" pickLabel={forMeal ? 'Add to the meal' : undefined} look={look}
+          onDone={(qty) => {
+            if (forMeal) { const food = lineOf({ food: page.food, qty, meal }, when()); if ('error' in food) setError(`${food.error}.`); else { putIn(food); backTo('meal'); } return; }
+            setRecipe((d) => ({ ...d, items: [...d.items, { food: page.food, qty }] })); backTo('recipe');
+          }} />;
     }
   })();
 

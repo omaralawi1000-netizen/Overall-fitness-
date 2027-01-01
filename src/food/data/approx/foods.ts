@@ -33,9 +33,9 @@ export const REFERENCE_FOODS: Food[] = [
   // grains
   F('oats-dry', 'Oats, rolled, dry', 'Havregryn, tørre', 'g', [372, 13.5, 58.7, 7, 10, 1, 1.2, 6], [['1 serving ~40 g', 40], ['1 dl ~35 g', 35]], { state: 'dry', group: 'oats', aliases: ['oats', 'oatmeal', 'havregryn', 'rolled oats'] }),
   F('porridge', 'Porridge, made with water', 'Grød, kogt i vand', 'g', [71, 2.5, 12, 1.5, 1.7, 0.3, 0.3, null], [['1 bowl ~250 g', 250]], { state: 'cooked', group: 'oats', aliases: ['oats', 'oatmeal', 'havregrød'] }),
-  F('rice-dry', 'Rice, white, raw (dry)', 'Ris, hvide, rå', 'g', [360, 6.7, 79, 0.6, 1.3, 0.1, 0.2, 5], [['1 serving ~75 g', 75]], { state: 'raw', group: 'rice', aliases: ['rice', 'ris'] }),
+  F('rice-dry', 'Rice, white, raw (dry)', 'Ris, hvide, rå', 'g', [360, 6.7, 79, 0.6, 1.3, 0.1, 0.2, 5], [['1 serving ~75 g', 75]], { state: 'raw', group: 'rice', aliases: ['rice', 'ris', 'dry rice', 'tørre ris'] }),
   F('rice-cooked', 'Rice, white, cooked', 'Ris, hvide, kogte', 'g', [130, 2.7, 28, 0.3, 0.4, 0.1, 0.1, 1], [['1 serving ~180 g', 180], ['1 dl ~75 g', 75]], { state: 'cooked', group: 'rice', aliases: ['rice', 'ris'] }),
-  F('pasta-dry', 'Pasta, dry (raw)', 'Pasta, tør', 'g', [352, 12.5, 71, 1.5, 3, 2.7, 0.3, 6], [['1 serving ~80 g', 80]], { state: 'raw', group: 'pasta', aliases: ['pasta', 'spaghetti'] }),
+  F('pasta-dry', 'Pasta, dry (raw)', 'Pasta, tør', 'g', [352, 12.5, 71, 1.5, 3, 2.7, 0.3, 6], [['1 serving ~80 g', 80]], { state: 'raw', group: 'pasta', aliases: ['pasta', 'spaghetti', 'dry pasta', 'tør pasta'] }),
   F('pasta-cooked', 'Pasta, cooked', 'Pasta, kogt', 'g', [158, 5.8, 31, 0.9, 1.8, 0.6, 0.2, 1], [['1 serving ~200 g', 200]], { state: 'cooked', group: 'pasta', aliases: ['pasta', 'spaghetti'] }),
   F('bread-rye', 'Rye bread (rugbrød)', 'Rugbrød', 'g', [200, 6, 35, 1.5, 7, 2.5, 0.3, 450], [['1 slice ~35 g', 35]], { aliases: ['rugbrod', 'rye', 'bread', 'brød'] }),
   F('bread-wholegrain', 'Bread, wholegrain', 'Fuldkornsbrød', 'g', [250, 10, 43, 3.5, 6, 4, 0.7, 440], [['1 slice ~40 g', 40]], { aliases: ['bread', 'brød', 'toast'] }),
@@ -100,7 +100,7 @@ export const REFERENCE_FOODS: Food[] = [
   F('creme-fraiche', 'Crème fraîche 18%', 'Cremefraiche 18%', 'g', [190, 2.5, 3.5, 18, 0, 3.5, 12, 40], [['1 tbsp ~15 g', 15]], {}),
   F('cream', 'Cream 38%', 'Piskefløde 38%', 'ml', [345, 2, 3, 37, 0, 3, 23, 30], [['1 tbsp 15 ml', 15]], { density: 0.99, aliases: ['fløde'] }),
   F('margarine', 'Margarine', 'Margarine', 'g', [720, 0, 0, 80, 0, 0, 25, 400], [['1 tsp ~5 g', 5]], {}),
-  F('ice-cream', 'Ice cream, vanilla', 'Vaniljeis', 'g', [207, 3.5, 24, 11, 0.5, 21, 6.8, 80], [['1 scoop ~60 g', 60]], { aliases: ['is'] }),
+  F('ice-cream', 'Ice cream, vanilla', 'Vaniljeis', 'g', [207, 3.5, 24, 11, 0.5, 21, 6.8, 80], [['1 scoop ~60 g', 60]], { aliases: ['is', 'ice cream', 'icecream', 'flødeis'] }),
   F('egg-white', 'Egg white, raw', 'Æggehvide, rå', 'g', [52, 11, 0.7, 0.2, 0, 0.7, 0, 166], [['1 white ~33 g', 33]], { state: 'raw' }),
   // ── more meat & fish
   F('pork-loin-raw', 'Pork loin, raw', 'Svinekam, rå', 'g', [143, 21, 0, 6, 0, 0, 2.1, 55], [], { state: 'raw', aliases: ['pork', 'svinekød'] }),
@@ -191,15 +191,15 @@ export const REFERENCE_FOODS: Food[] = [
   F('mustard', 'Mustard', 'Sennep', 'g', [66, 4, 6, 4, 3, 2, 0.3, 1500], [['1 tsp ~5 g', 5]], {}),
   F('soy-sauce', 'Soy sauce', 'Sojasauce', 'ml', [53, 8, 5, 0.6, 0.8, 0.4, 0.1, 5500], [['1 tbsp 15 ml', 15]], { density: 1.17 }),
   F('pesto', 'Pesto', 'Pesto', 'g', [470, 5, 4, 47, 1.5, 2, 7, 700], [['1 tbsp ~15 g', 15]], {}),
-  F('pasta-sauce', 'Tomato pasta sauce', 'Tomatsauce', 'g', [50, 1.8, 8, 1.2, 1.8, 6, 0.2, 400], [['1 serving ~125 g', 125]], {}),
+  F('pasta-sauce', 'Tomato pasta sauce', 'Tomatsauce', 'g', [50, 1.8, 8, 1.2, 1.8, 6, 0.2, 400], [['1 serving ~125 g', 125]], { aliases: ['tomato sauce', 'tomatsovs', 'pastasovs', 'pasta sauce'] }),
   F('jam', 'Jam', 'Marmelade', 'g', [250, 0.4, 60, 0.1, 1, 55, 0, 10], [['1 tsp ~10 g', 10]], { aliases: ['syltetøj'] }),
   F('hazelnut-spread', 'Hazelnut chocolate spread', 'Nougatcreme', 'g', [539, 6, 58, 31, 3, 56, 11, 40], [['1 tbsp ~15 g', 15]], { aliases: ['nutella'] }),
   F('maple-syrup', 'Maple syrup', 'Ahornsirup', 'g', [260, 0, 67, 0, 0, 60, 0, 12], [['1 tbsp ~20 g', 20]], {}),
   // ── snacks & sweets
   F('milk-chocolate', 'Milk chocolate', 'Mælkechokolade', 'g', [535, 7.7, 59, 30, 3.4, 56, 18, 80], [['1 square ~10 g', 10]], { aliases: ['chocolate', 'chokolade'] }),
-  F('crisps', 'Potato crisps', 'Kartoffelchips', 'g', [536, 7, 53, 34, 4.8, 0.5, 3.5, 550], [['1 small bag ~40 g', 40]], { aliases: ['chips'] }),
+  F('crisps', 'Potato crisps', 'Kartoffelchips', 'g', [536, 7, 53, 34, 4.8, 0.5, 3.5, 550], [['1 small bag ~40 g', 40]], { aliases: ['chips', 'crisps', 'potato chips'] }),
   F('popcorn', 'Popcorn, plain', 'Popcorn', 'g', [387, 13, 78, 4.5, 15, 0.9, 0.6, 8], [['1 bowl ~20 g', 20]], {}),
-  F('biscuits', 'Biscuits', 'Kiks', 'g', [480, 6, 70, 19, 2, 20, 9, 300], [['1 biscuit ~8 g', 8]], { aliases: ['cookies'] }),
+  F('biscuits', 'Biscuits', 'Kiks', 'g', [480, 6, 70, 19, 2, 20, 9, 300], [['1 biscuit ~8 g', 8]], { aliases: ['kiks'] }),
   F('gummy-candy', 'Gummy candy', 'Vingummi', 'g', [343, 7, 77, 0.1, 0, 46, 0, 40], [['1 handful ~30 g', 30]], { aliases: ['candy', 'slik'] }),
   F('protein-bar', 'Protein bar (typical)', 'Proteinbar (typisk)', 'g', [370, 30, 35, 12, 6, 6, 5, 250], [['1 bar ~55 g', 55]], {}),
   // ── drinks
@@ -208,6 +208,10 @@ export const REFERENCE_FOODS: Food[] = [
   F('sports-drink', 'Sports drink', 'Sportsdrik', 'ml', [26, 0, 6.4, 0, 0, 5.8, 0, 40], [['1 bottle 500 ml', 500]], { density: 1.03 }),
   F('red-wine', 'Red wine', 'Rødvin', 'ml', [85, 0.1, 2.6, 0, 0, 0.6, 0, 4], [['1 glass 125 ml', 125]], { density: 0.99, aliases: ['wine', 'vin'] }),
   F('tea', 'Tea, unsweetened', 'Te, usødet', 'ml', [1, 0, 0.2, 0, 0, 0, 0, 3], [['1 cup 200 ml', 200]], { density: 1 }),
+  // ── said as one thing, and in no table under that name
+  F('cheese-sandwich', 'Cheese sandwich', 'Ostesandwich', 'g', [294, 14, 31, 12, 2, 3, 6.5, 560], [['1 sandwich ~100 g', 100]], { aliases: ['cheese sandwich', 'sandwich with cheese', 'ostemad', 'sandwich med ost'] }),
+  F('big-mac', 'Big Mac', 'Big Mac', 'g', [228, 12, 18, 11, 1.4, 4, 4.5, 400], [['1 Big Mac ~221 g', 221]], { aliases: ['big mac', 'bigmac'] }),
+  F('soup', 'Soup, mixed', 'Suppe, blandet', 'g', [50, 2.8, 6, 1.6, 1, 2, 0.5, 300], [['1 bowl ~300 g', 300]], { aliases: ['soup', 'suppe'] }),
   // the wider Danish table lives in foods-dk.ts
   ...REFERENCE_FOODS_DK,
   ...REFERENCE_FOODS_DK2,

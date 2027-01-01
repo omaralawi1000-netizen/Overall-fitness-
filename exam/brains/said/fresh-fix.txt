@@ -1,0 +1,50 @@
+# fix food amounts
+12:35 | I had 150 grams of skyr with lunch >> Four fifty, not one fifty. It was most of the tub. | food skyr 450g kcal 200-380 @lunch
+07:40 da | Skriv 20 gram peanutbutter på til morgenmad >> Hov, mandelsmør. Samme mængde, forkert bøtte. | food mandel|almond 20g kcal 85-165 @breakfast
+16:10 | Had a clementine >> Make that two, just peeled the other one. | foods 1-2 kcal 45-105
+19:05 | Put down 200 grams of dry rice with dinner >> Wait, I weighed it on my plate. That's 200 cooked, not dry. | food rice|ris 200g kcal 180-340 @dinner
+10:25 | What have I got down for breakfast today? >> Oh, delete the oatmeal then. I didn't actually make it. | gone
+15:45 | Chuck a chocolate muffin on there >> Nah, the muffin's still in my bag. It was a banana I ate. | food banan  kcal 65-145 @snack
+20:15 | My piece of salmon was 240 grams >> Left a quarter of it on the plate, so only count what I ate. | food salmon|laks 180g kcal 250-490 @dinner
+13:10 | Lunch was a bowl of tomato soup >> And a cheese toastie with that >> Scratch the toastie, just the soup for me. | food tomat|soup|suppe kcal 75-320 @lunch
+22:20 | Protein bar, 210 calories >> Wrong flavour. The wrapper on this one says 190. | food bar  kcal 188-192 @snack
+# fix meals and days
+08:05 | Breakfast was 180 grams of plain yogurt >> Sorry, yesterday's breakfast. I'm still in bed today. | food yog|yoghur 180g kcal 75-155 @breakfast -1
+11:50 da | Sæt 200 gram hytteost på frokosten >> Nej, ryk den til morgenmad. Det er bare nu jeg får det sagt. | food hytte|cottage 200g kcal 130-255 @breakfast
+22:45 | Log a slice of carrot cake for my late snack >> Actually that was dessert with dinner, not something I had just now. | food carrot|gulerod kcal 180-550 @dinner
+14:05 | Which meal did my oatmeal go under today? >> That needs moving to lunch. Didn't touch it till noon. | fix
+18:40 | Read me yesterday's food entries >> One of those is wrong. Can you take it out? | none; asks; btn
+15:20 | Lunch was a 150 gram apple and 30 grams of almonds >> Leave the apple there, but the almonds were my afternoon snack. | food apple|æble 150g kcal 55-105 @lunch; food almond|mandel 30g kcal 120-225 @snack
+20:50 | I forgot dinner last night, 300 grams of chili con carne >> Back up one more day. Tuesday dinner, not Wednesday. | food chili|chilli 300g kcal 250-510 @dinner -2
+12:15 | What was that pasta I had last night? >> Yeah, had the same for lunch today. Half as much though. | food pasta|bolog 225g kcal 235-445 @lunch
+09:30 | Two fried eggs for breakfast please >> Hang on, that's what I'm making tomorrow. Don't log the eggs. | none
+# fix drinks
+11:05 | I've had a litre of water >> Looking at the bottle now, it's the little half-litre one. I only had the one bottle. | water 500
+17:25 | Add 750 mils of water for today >> Meant to put that on Tuesday after lifting. Move it back there. | water 750 -2
+14:30 | Three hundred mils of water so far >> Finished the rest. Bring that up to 500 total. | water 500
+06:55 | Put two pints of water down for me >> Actually cancel that. Filling the bottle isn't drinking it, is it. | none
+13:45 open | Log my glass of apple juice, 250 mils >> Got the glasses mixed up. Mine was plain water, same size. | water 250
+16:55 | Take yesterday's water off >> Wait, leave it how it was. How many mils does that give me for yesterday? | none; says 500
+09:10 | Put down 800 mils of water this morning >> I've lumped two bottles together there. Half was on Tuesday and the other half was this morning. | water 400 -2; water 400
+15:55 | Had 600 mils of water >> Oh and a peach >> Lose the water only, I counted a bottle I haven't opened. | food peach|fersken kcal 40-95 @snack
+12:50 da | Jeg fik tre glas vand til frokost >> Det var de små glas på halvanden deciliter stykket, ikke de store. | water 450
+# fix weigh-ins
+07:15 | Eighty-three point eight on the scale this morning >> Eighty-FOUR point eight. Mic didn't catch the four. | kg 84.8
+08:35 | Can you log my weight as 185.2? >> That's pounds, by the way. Use 84 kilos in the app. | kg 84
+10:40 da | Vægten sagde 83,9 her til morgen >> Glem her til morgen, det var i går jeg vejede mig. | kg 83.9 -1
+06:40 | Catching up, I was 84.3 yesterday >> And this morning it's 84.1. Keep both, I want to see the change. | kg 84.3 -1; kg 84.1
+09:55 | What did I weigh on Monday? >> Bang on the same today. Stick that in for this morning too. | kg 84.2
+18:15 | Delete my last weigh-in >> No, don't delete it. Just tell me what it was. | none; says 84
+07:50 | Log 85 kilos, just stepped off the scale >> Ha, I was holding my kit bag. Bag weighs two kilos, take that off my number. | kg 83
+11:20 | Scale says 84.5, put that in >> Undo mine, that was my mate testing it >> Okay, my turn. Log 83.7. | kg 83.7
+19:35 | Put 84 down as my weight >> Ugh, wrong measurement. That's my waist in centimetres, not my weight. | cm waist 84
+# fix sport sessions
+08:20 | Did the full wrestling session last night >> Actually I came off the mat half an hour early. Shorten it by that much. | sport wrestl|bryd 60 -1
+17:50 | Call that a 25 minute run >> Bike ride, sorry. My legs wish it had been a run. | sport cycl|bik|cykl 25
+20:05 | Did twenty minutes swimming before work >> Went back to the pool after work for another fifteen >> Just put it down as one swim for the day. | sport swim|svøm 35
+13:25 | Half an hour of badminton today >> Tuesday, not today. Getting my days all mixed up. | sport badmin 30 -2
+16:35 | Stick a 5K run on today, 26 minutes >> Take it back, that's the time I'm trying to beat, not a run I've done. | none
+10:15 da | Jeg spillede en times fodbold i går >> Og så en halv liter vand her i morges, den glemte jeg lige. | sport fodbold|football|soccer 60 -1; water 500
+19:55 | Logged an hour at the climbing wall yet? If not, add it >> I was belaying for half of it though. Count just the time I climbed. | sport climb|klatr 30
+21:10 | Put wrestling in for yesterday >> No, undo that till I check. How many minutes is a full practice meant to be? | none; says 90
+18:55 | That was forty minutes on the exercise bike >> More like a mixed session. First ten were on the rowing machine, only the last thirty were on the bike. | sport row|roning 10; sport cycl|bik|cykl 30

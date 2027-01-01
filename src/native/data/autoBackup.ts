@@ -16,6 +16,7 @@ import { autoBackup, type Copy } from '../../engine/autoBackup';
 import { deviceTz } from '../../engine/time';
 import { appEngine } from './db';
 import { phoneExtras } from './backupExtras';
+import { noteProblem } from './problems';
 
 export type { Copy };
 
@@ -42,6 +43,14 @@ const ab = autoBackup({
   extras: phoneExtras,
   now: Date.now,
   tz: deviceTz,
+});
+
+// a copy that failed goes into the problem log (the words are only read for the kind of failure, never kept)
+let noted = '';
+ab.subscribe(() => {
+  const { problem } = ab.state();
+  if (problem && problem !== noted) noteProblem('backup', { message: problem });
+  noted = problem ?? '';
 });
 
 export const backUpNow = ab.backUpNow;

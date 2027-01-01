@@ -139,6 +139,11 @@ export function openCheckIns(records: AnyRecord[], now: number): CoachItem[] {
   return dismissibleCheckIns(records, now).filter((r) => !r.checkIn!.askedAfterId);
 }
 
+/** Logged as it was over: its moment is the tap itself, not a place in the order of a past day. */
+const onTheSpot = (r: AnyRecord) => Math.abs(r.createdAt - r.at) < 60_000;
+/** "After my next one": neither when it began nor how long it took is known, so it may be the one he was already in. */
+const mayHaveBegun = (r: AnyRecord & { durationSec?: number }, start: number | undefined, item: CoachItem) =>
+  !!item.checkIn!.nextStart && start === undefined && r.durationSec === undefined && dayKeyAt(item.at, r.tz) === dayKeyAt(r.at, r.tz);
 /** Read the first qualifying completion after the invitation. A schedule or an empty log cannot trigger a check-in. */
 function nextCompleted(records: AnyRecord[], item: CoachItem, now: number): { id: string; end: number } | undefined {
   if (!item.checkIn) return;
@@ -147,16 +152,20 @@ function nextCompleted(records: AnyRecord[], item: CoachItem, now: number): { id
     if (r.deleted) continue;
     let end: number;
     let day: string;
-    if (item.checkIn!.after === 'workout' && r.kind === 'session' && r.state === 'finished' && r.endedAt !== undefined) {
-      if (item.checkIn.excludeSessions?.includes(r.id) || (item.checkIn.nextStart && (r.startedAt ?? r.at) < item.at)) continue;
-      end = r.endedAt;
+    if (item.checkIn!.after === 'workout' && r.kind === 'session' && r.state === 'finished') {
+      // without an end time it counts only when he logged it on the spot: a day alone doesn't say it came after
+      if (r.endedAt === undefined && r.startedAt === undefined && (!onTheSpot(r) || mayHaveBegun(r, r.startedAt, item))) continue;
+      if (item.checkIn.excludeSessions?.includes(r.id) || (item.checkIn.nextStart && (r.startedAt ?? r.at - (r.durationSec ?? 0) * 1000) < item.at)) continue;
+      end = r.endedAt ?? r.startedAt ?? r.at;
       day = r.day ?? dayKeyAt(r.startedAt ?? end, r.tz);
-    } else if (item.checkIn!.after === 'wrestling' && r.kind === 'activity' && r.type === 'wrestling' && r.durationSec > 0) {
-      if (item.checkIn.nextStart && (r.startAt ?? r.at - r.durationSec * 1000) < item.at) continue;
-      end = r.startAt !== undefined ? r.startAt + r.durationSec * 1000 : r.at;
+    } else if (item.checkIn!.after === 'wrestling' && r.kind === 'activity' && r.type === 'wrestling' && r.durationSec !== 0) {
+      const long = (r.durationSec ?? 0) * 1000;
+      if (mayHaveBegun(r, r.startAt, item)) continue;
+      if (item.checkIn.nextStart && (r.startAt ?? r.at - long) < item.at) continue;
+      end = r.startAt !== undefined ? r.startAt + long : r.at;
       day = r.day ?? dayKeyAt(r.startAt ?? end, r.tz);
       // A late import/log of an older practice is not the athlete's next practice.
-      if (r.startAt === undefined && day !== dayKeyAt(end, r.tz)) continue;
+      if (r.startAt === undefined && !onTheSpot(r) && (r.durationSec === undefined || r.source === 'tap' || r.source === 'coach' || day !== dayKeyAt(end, r.tz))) continue;
     } else continue;
     if (end > item.at && end <= now && (!item.checkIn!.eventDay || day === item.checkIn!.eventDay)) events.push({ id: r.id, end });
   }

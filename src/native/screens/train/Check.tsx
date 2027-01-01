@@ -1,7 +1,7 @@
 // The one tap that logs a set. Empty it's a ring (blue on the set you're on); ticked, the blue fills out from the
 // centre and the check draws itself, short stroke then long, on the UI thread. A new best fills gold. Tapping a ticked
 // set unticks it (the brief: ticking is one tap, never a swipe or a hold).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { Press } from '../../ui/Press';
@@ -19,8 +19,10 @@ export function Check({ done, ready, current, best, onPress, label }: { done: bo
   const b = useSharedValue(done ? 1 : 0);
   const gold = useSharedValue(best ? 1 : 0);
   // the tick starts on the press itself, before the set is saved, so it never waits on anything; the saved state then
-  // only corrects it (an Undo, or a save that didn't happen)
+  // only corrects it (an Undo, or a save that didn't happen). Every press is compared with it once more, because a press
+  // that changes nothing (the lock screen's Done had just ticked this set) leaves `done` as it was.
   const shown = useRef(done);
+  const [presses, setPresses] = useState(0);
   const animate = (on: boolean) => {
     shown.current = on;
     if (on) {
@@ -33,7 +35,7 @@ export function Check({ done, ready, current, best, onPress, label }: { done: bo
       fill.value = withSpring(0, M.quick);
     }
   };
-  useEffect(() => { if (done !== shown.current) animate(done); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (done !== shown.current) animate(done); }, [done, presses]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { gold.value = withTiming(best ? 1 : 0, { duration: 260 }); }, [best, gold]);
 
   const disc = useAnimatedStyle(() => ({ opacity: Math.min(1, fill.value * 2), transform: [{ scale: interpolate(fill.value, [0, 1], [0.35, 1]) }] }));
@@ -41,7 +43,8 @@ export function Check({ done, ready, current, best, onPress, label }: { done: bo
   const legA = useAnimatedStyle(() => ({ transform: [{ rotate: '45deg' }, { scaleX: a.value }] }));
   const legB = useAnimatedStyle(() => ({ transform: [{ rotate: '-45deg' }, { scaleX: b.value }] }));
   return (
-    <Press onPress={() => { if (shown.current || ready) animate(!shown.current); onPress(); }} label={label} style={s.hit}>
+    // drawn from the same `done` as the set this press is about, so the circle and the data always go the same way
+    <Press onPress={() => { if ((done || ready) && shown.current === done) animate(!done); onPress(); setPresses((n) => n + 1); }} label={label} style={s.hit}>
       <View style={[s.ring, { borderColor: current ? C.go : C.line, borderWidth: current ? 2 : 1.5 }]}>
         <Animated.View style={[s.disc, { backgroundColor: C.go }, disc]} />
         <Animated.View style={[s.disc, { backgroundColor: C.best }, goldDisc]} />

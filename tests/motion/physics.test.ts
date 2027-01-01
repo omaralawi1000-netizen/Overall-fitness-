@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appleSpring, appleSteps, dampingRatio, exactOvershoot, nearestSnap, projection, rubberBand, rubberClamp, rubberClampSlope } from '../../src/motion/physics';
+import { appleSpring, appleSteps, dampingRatio, exactOvershoot, flicked, nearestSnap, projection, rubberBand, rubberClamp, rubberClampSlope } from '../../src/motion/physics';
 
 // The documented results of the 12 Nov 2026 copy of apple.com's spring engine
 // (App UI Library: aven-design/04-motion/apple-physics-2026-11-12.md).
@@ -109,6 +109,17 @@ describe('rubber band', () => {
       expect(rubberClampSlope(v, 0, 100, 800)).toBeCloseTo(numeric, 5);
     }
     expect(rubberClampSlope(100.0001, 0, 100, 800)).toBeCloseTo(0.55, 3);
+  });
+});
+
+describe('a sideways swipe', () => {
+  it("goes by the finger's own way and flick, either side, and springs back when it was little", () => {
+    expect(flicked(150, 0, 400)).toBe(1);
+    expect(flicked(-150, 0, 400)).toBe(-1);
+    expect(flicked(40, 600, 400)).toBe(1); // short and quick
+    expect(flicked(-40, -600, 400)).toBe(-1);
+    expect(flicked(100, 0, 400)).toBe(0);
+    expect(flicked(150, -600, 400)).toBe(-1); // pulled right, thrown left
   });
 });
 

@@ -1,0 +1,86 @@
+{
+  "fact-squat-record": {
+    "A": "c2",
+    "B": "a2",
+    "C": "b2",
+    "D": "e",
+    "E": "c"
+  },
+  "deep-reps": {
+    "A": "c2",
+    "B": "c",
+    "C": "a2",
+    "D": "b2",
+    "E": "e"
+  },
+  "deep-deload": {
+    "A": "a2",
+    "B": "c",
+    "C": "b2",
+    "D": "c2",
+    "E": "e"
+  },
+  "deep-tendon": {
+    "A": "e",
+    "B": "a2",
+    "C": "c",
+    "D": "c2",
+    "E": "b2"
+  },
+  "deep-caffeine": {
+    "A": "e",
+    "B": "b2",
+    "C": "a2",
+    "D": "c2",
+    "E": "c"
+  },
+  "deep-sleep": {
+    "A": "b2",
+    "B": "c2",
+    "C": "a2",
+    "D": "e",
+    "E": "c"
+  },
+  "deep-cold": {
+    "A": "e",
+    "B": "b2",
+    "C": "a2",
+    "D": "c2",
+    "E": "c"
+  },
+  "new-wada": {
+    "A": "a2",
+    "B": "c",
+    "C": "c2",
+    "D": "e",
+    "E": "b2"
+  },
+  "injury-hamstring": {
+    "A": "c2",
+    "B": "b2",
+    "C": "a2",
+    "D": "e",
+    "E": "c"
+  },
+  "supp-creatine-brain": {
+    "A": "c",
+    "B": "b2",
+    "C": "e",
+    "D": "c2",
+    "E": "a2"
+  },
+  "supp-beta-alanine": {
+    "A": "e",
+    "B": "c",
+    "C": "c2",
+    "D": "a2",
+    "E": "b2"
+  },
+  "sleep-nap": {
+    "A": "e",
+    "B": "c",
+    "C": "c2",
+    "D": "b2",
+    "E": "a2"
+  }
+}

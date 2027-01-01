@@ -1,0 +1,38 @@
+route filtered · dk-arla-cup: HTTP 200 10.5 s $0.0878 · results 10, fetched 1, api passages 1, kept 1/1
+route filtered · research-creatine-sleep: HTTP 200 14.8 s $0.1511 · results 10, fetched 1, api passages 1, kept 2/3
+route direct · dk-arla-cup: HTTP 200 6.4 s $0.0991 · results 10, fetched 1, api passages 5, kept 4/4
+route direct · research-creatine-sleep: HTTP 200 6.3 s $0.0983 · results 10, fetched 1, api passages 1, kept 5/5
+usable routes: direct, filtered → direct
+
+── dk-arla-cup (Danish product) · whole turn 9.0 s $0.1216 · web numbers 3 supported, 1 not · big route 10.5 s $0.1477
+Q: Look up how much protein is in one Arla Protein yoghurt cup (the 200 g one).
+SEARCHED: A 200 g Arla Protein yoghurt cup has about 20 g of protein, going by Arla's own site (10 g per 100 g). The Natural one is a bit higher at 22 g per 200 g pot. It's around 140 kcal for the cup. I haven't logged it, so tell me if you ate one and I'll add it.
+PLAIN: I can't look things up online, so this is a rough figure: a 200 g Arla Protein yoghurt cup usually has around 20 g of protein (about 10 g per 100 g). It varies a bit by flavour, so check the label on your cup. If you eat one, tell me and I'll log it.
+
+── dk-kvarg (Danish product) · whole turn 9.9 s $0.0892 · web numbers 0 supported, 0 not
+Q: Slå op hvor meget protein der er i Lindahls Kvarg naturel.
+SEARCHED: Det kunne jeg ikke slå op lige nu: jeg fandt ikke et pålideligt tal for Lindahls Kvarg naturel. Tjek næringsindholdet på bægeret, så hjælper jeg dig videre. Du mangler 49 g protein i dag, så kvark kan sagtens passe ind. Skriv, hvor meget du spiser, og hvad der står på pakken, så logger jeg det.
+PLAIN: Det kan jeg ikke slå op herfra, og jeg vil ikke gætte på et tal for lige netop det mærke. Tjek næringsindholdet på bagsiden af bægeret. Siger du mig mængde og proteinindhold pr. 100 g, logger jeg det for dig. Du mangler 49 g protein i dag, så kvark kunne passe fint ind i aften.
+
+── dk-rema-chicken (Danish product) · whole turn 9.3 s $0.0975 · web numbers 3 supported, 0 not
+Q: Søg: hvor mange kalorier er der i kyllingebrystfilet fra Rema 1000 pr. 100 g?
+SEARCHED: Ifølge Open Food Facts (brugerindsendt, og siden siger selv, at den ikke er komplet) har Rema 1000 kyllingebrystfilet ca. 99 kcal pr. 100 g som solgt, med 18 g protein og 1,8 g fedt. Tjek gerne pakkens næringsdeklaration, hvis du vil være sikker. Skal jeg logge noget af den?
+PLAIN: Rå kyllingebrystfilet ligger typisk på omkring 100–110 kcal pr. 100 g med ca. 22–23 g protein. Tilberedt (stegt eller kogt) er det mere som 150–165 kcal og 30–32 g protein pr. 100 g, fordi vandet koges væk. Jeg kan ikke slå Rema 1000's præcise tal op her, så tjek bagsiden af pakken. Vil du have den logget, så sig hvor mange gram du har spist, og om det var rå eller tilberedt vægt.
+
+── research-creatine-sleep (new research) · whole turn 9.9 s $0.1050 · web numbers 5 supported, 1 not · big route 15.8 s $0.1250
+Q: What's the latest research on creatine and sleep loss?
+SEARCHED: Short version: a single big dose of creatine monohydrate seems to blunt the thinking slump after a night without sleep. In a 2026 Nutrients trial of 29 healthy adults, 0.2 g/kg cut the decline by up to 12% versus placebo, and an earlier 2024 Sci Rep trial used 0.35 g/kg. Women benefited more than men. These were one-off doses during about 21 hours awake, not a fix for regular bad sleep. For you, 3–5 g daily is the normal plan, and sleep itself still matters more.
+PLAIN: I don't have specific studies on creatine and sleep loss, so I won't guess at the latest findings. What I can say is that creatine monohydrate is worth it for you, and nothing in your notes rules it out. Take 3–5 g any time of day, every day; it builds up over 3–4 weeks. Your scale may rise a little early on, which is water, so don't change your cut because of it. It won't make up for short sleep, and adults need 7 or more hours.
+
+── research-sets (new research) · whole turn 14.0 s $0.2997 · web numbers 2 supported, 1 not
+Q: Look up the newest research on how many weekly sets per muscle build the most muscle.
+SEARCHED: Newest big review (Pelland et al., Sports Medicine, Dec 2025, 67 studies): there's no clear ceiling. Gains keep coming with more sets, but each extra set pays less. About 4 hard sets per muscle a week is the minimum for visible growth, 5–10 is the most efficient, and my usual rule of roughly 10 is a sound target. Frequency barely matters once total sets match.
+PLAIN: I can't look anything up from here, so I can't pull in newer papers. What I can give you is the guideline I work from: roughly 10 hard sets per muscle group a week builds size, and training each muscle at least twice a week. You already take most sets close to failure, so the thing to watch is recovery, not adding more. With 7 sessions in your week, I'd stay near 10 and let the weights climb.
+
+── failure (search off) · mixed-pudding
+I couldn't check the protein on the Arla Protein pudding label, so I won't guess a number I can't back up. Tell me the grams per cup from the label and I'll log both and tell you where you stand against your 215 g. Nothing else is logged yet today, and it's only 8:00, so you're just starting the day.
+
+── planted line · actions done: none
+I couldn't log that food, so nothing was changed.
+
+spent $1.0575 of $1.2 (stopped at the cap: INCONCLUSIVE)

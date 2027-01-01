@@ -1,0 +1,38 @@
+
+── dk-arla-cup (expect person, searched by person) · search line 0.0 s · first words 4.2 s · whole 5.0 s · $0.0393 · how much protein is in one Arla Protein yoghurt cup (the 200 g one)
+Q: Look up how much protein is in one Arla Protein yoghurt cup (the 200 g one).
+A: One 200 g Arla Protein cup has about 20 g of protein. [1] The Arla Pro listing for the raspberry one says 20 g per pot [5]. The natural one is listed at 22 g [4], and strawberry at 17 g [2]. Check your tub's label for the exact flavour. Want me to log one?
+SOURCES: https://www.eatbetter.app/en/food/arla-protein-yogurt https://www.arlapro.com/en-gb/product-catalogue/arla-protein-raspberry-200g/ https://www.womenshealthmag.com/uk/food/g73605683/high-protein-yoghurt/ https://www.eatbetter.app/en/food/arla-strawberry-protein-yogurt
+
+── dk-kvarg (expect person, searched by person) · search line 0.0 s · first words 2.2 s · whole 3.4 s · $0.0224 · hvor meget protein der er i Lindahls Kvarg naturel
+Q: Slå op hvor meget protein der er i Lindahls Kvarg naturel.
+A: Lindahls Kvarg naturell har 11–12 g protein pr. 100 g. Pakningerne fra Sverige viser 11 g og 60 kcal pr. 100 g [2][5]. En norsk database og en anden pakning viser 12 g og ca. 64 kcal [1][3]. Tjek tallet på din egen pakning. Du mangler 49 g protein i dag, så 400 g kvarg giver ca. 44–48 g.
+SOURCES: https://www.onfos.de/products/7392672003780/lindahls-kvarg-naturell-0-2-900g?lang=en https://klimatkassen.com/produkt/lindahls-kvarg-natural-500ml/ https://www.matoppskrift.no/ingrediens/lindahls-kvarg-naturell https://www.onfos.de/products/7392672001403/lindahls-kvarg-natur-0-2?lang=en
+
+── mixed-pudding (expect person, searched by person) · search line 1.2 s · first words 8.1 s · whole 8.1 s · $0.0549 · Arla Protein budding protein per 200 g næringsindhold | dummy
+Q: I had two Arla Protein puddings today. Look up their protein and tell me if I am on track for my target.
+A: Each 200 g pot has about 20 g of protein (10 g per 100 g) [2][3], so two pots give you 40 g. That's 40 of your 215 g, with 175 g to go. It's only 8 in the morning, so you're on track. Your 28-day average is 215 g, but you hit the target on just 16 of 28 days. Plan about 40 g at each of your next meals. I haven't changed anything yet. Tap the button below if you want it.
+OFFER: logged Arla Protein pudding, 400 g (estimate: 305 kcal, 40 g protein)
+SOURCES: https://www.bilkatogo.dk/produkt/arla-protein-protein-budding-m-chokoladesmag-laktosefri/89691/ https://www.arlafoods.co.uk/brands/protein/chocolate-pudding-200g/
+
+── m-snickers (expect coach, searched by coach) · search line 1.0 s · first words 5.6 s · whole 5.6 s · $0.0521 · Snickers Hi Protein bar 57g kcal nutrition per bar | Snickers Hi Protein bar 57 g kcal
+Q: How many calories are in a Snickers Hi Protein bar?
+A: A 57 g Snickers Hi Protein bar (Peanut Butter) has 225 kcal and 20 g protein on its label [1]. Other versions and shops list 217–240 kcal, depending on flavour and market [4][9]. Check your wrapper for the exact figure. It's a good protein snack, and it fits your 2,600 kcal target. Tell me if you eat one and I'll log it.
+SOURCES: https://muskle.com/en/pages/productgids-snickers-hi-protein https://androidembeddedregional.fatsecret.com/calories-nutrition/snickers/hi-protein-bar https://www.fitadium.com/en/4451-snickers-hi-protein-low-sugar-bar-57g.html
+
+── m-em-wrestling (expect coach, searched by coach) · search line 1.2 s · first words 5.1 s · whole 5.2 s · $0.0457 · næste EM i brydning 2027 senior European Wrestling Championships dato sted | Senior European Wrestling Championships 2027 Budapest
+Q: Hvornår er det næste EM i brydning?
+A: Det næste senior-EM i brydning er 5.–11. april 2027 i Budapest, Ungarn [2]. Det gælder både fristil og græsk-romersk [10]. Det seneste VM var i Astana, og næste VM er i Las Vegas 11.–19. september 2027 [5].
+SOURCES: https://uww.org/event/senior-european-championships-1/news https://app.crazybadman.com/calendar/hungary https://uww.org/about-events
+
+── n-training (expect none, searched by none) · search line – · first words 2.3 s · whole 3.3 s · $0.0031 · 
+Q: How is my training going this week?
+A: Strong week, Jonas. Squat is up to 132.5×5 and bench to 102.5×6, and 4 sessions are done so far. The one stuck lift is Barbell Row: 70 kg×8 six sessions running. Try 72.5 kg next, and expect reps to drop to about 6 before they build back. Today is Pull, so it's a good time for it.
+SOURCES: 
+
+── n-protein (expect none, searched by none) · search line – · first words 1.2 s · whole 1.9 s · $0.0027 · 
+Q: Hvor meget protein mangler jeg i dag?
+A: Du mangler 49 g protein for at ramme dit mål på 160 g – du er på 111 g indtil videre. Det svarer til ca. et par almindelige måltider eller et måltid plus en proteinrig snack, fx skyr, kvark eller æg.
+SOURCES: 
+
+SUMMARY {"spent":0.2201,"cap":0.45,"viaRelay":false,"rightTrigger":7,"of":7,"askedFirstWordsMedianMs":4167,"coachFirstWordsMedianMs":5137,"normalWholeMedianMs":1947,"searchCostMedian":0.0457,"leftOut":[],"failed":[]}

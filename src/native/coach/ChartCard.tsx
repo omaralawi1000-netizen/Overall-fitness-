@@ -29,7 +29,7 @@ export const ChartCard = memo(function ChartCard({
   const rawMax = Math.max(...values, data.target ?? 0);
   const rawMin = kind === 'weight-trend' || kind === 'lift-progress' ? Math.max(0, Math.min(...values) * 0.85) : 0;
   const span = Math.max(1, rawMax - rawMin);
-  const accent = (kind === 'protein-days' ? DATA.protein : kind === 'lift-progress' || kind === 'sessions-weeks' ? DATA.train : DATA.water).fill;
+  const accent = (kind === 'protein-days' ? DATA.protein : kind !== 'kcal-days' && kind !== 'weight-trend' ? DATA.train : DATA.water).fill;
 
   return (
     <View style={[st.box, { borderColor: ink.track }]}>
@@ -39,7 +39,7 @@ export const ChartCard = memo(function ChartCard({
       </View>
       <View style={st.bars}>
         {data.points.map((p, idx) => {
-          const pct = Math.max(12, Math.min(100, Math.round(((p.value - rawMin) / span) * 100)));
+          const pct = p.value ? Math.max(12, Math.min(100, Math.round(((p.value - rawMin) / span) * 100))) : 0;
           const latest = idx === data.points.length - 1;
           return (
             <View key={`${p.label}-${idx}`} style={st.col}>

@@ -7,6 +7,17 @@ export function newId(prefix = ''): string {
   return `${prefix}${t}${r}`;
 }
 
+/**
+ * The order of days and ids in a sort. Never `localeCompare` (tests/repo/native-rules.test.ts): on the phone every call of it
+ * asks Android, and years of records ask thousands of times (3.6 s to open Home, 24 Dec).
+ */
+export const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const LAST: Record<string, string> = { æ: '\uffd0', ø: '\uffd1', å: '\uffd2', é: 'e', è: 'e', ü: 'u', ö: '\uffd1', ä: '\uffd0' };
+/** A name as a list on the screen sorts it: big and small letters alike, and æ, ø, å after z. */
+export const nameKey = (name: string): string => name.trim().toLowerCase().replace(/[æøåéèüöä]/g, (c) => LAST[c]);
+/** A list in the order of its names, each name read once. */
+export const byName = <T>(list: readonly T[], name: (x: T) => string): T[] => list.map((x) => ({ x, key: nameKey(name(x)) })).sort((a, b) => byText(a.key, b.key)).map(({ x }) => x);
+
 /** Structural equality for plain data (objects, arrays, numbers, strings, booleans, null/undefined). */
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;

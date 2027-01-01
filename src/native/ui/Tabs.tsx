@@ -29,13 +29,14 @@ export function Tabs({ screens }: { screens: Record<Tab, () => ReactNode> }) {
 }
 
 function Layer({ on, children }: { on: boolean; children: ReactNode }) {
-  const p = useSharedValue(on ? 1 : 0);
+  const p = useSharedValue(on ? 1 : 0), { width } = useWindowDimensions();
   useEffect(() => {
     p.value = on ? withSpring(1, springs.calm) : withTiming(0, { duration: OUT_MS, easing: Easing.out(Easing.quad) });
   }, [on, p]);
-  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ scale: 0.985 + 0.015 * p.value }] }));
+  // faded out it is moved off the screen too, like the home: what can't be seen is nothing a finger or the screen reader finds
+  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateX: p.value === 0 ? width * 2 : 0 }, { scale: 0.985 + 0.015 * p.value }] }));
   return (
-    <Animated.View pointerEvents={on ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: on ? 2 : 1 }, style]}>
+    <Animated.View pointerEvents={on ? 'auto' : 'none'} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, { zIndex: on ? 2 : 1 }, style]}>
       {children}
     </Animated.View>
   );
@@ -49,7 +50,7 @@ function Home({ on, children }: { on: boolean; children: ReactNode }) {
   }, [on, away]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: away.value * width * 2 }] }));
   return (
-    <Animated.View pointerEvents={on ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 0 }, style]}>
+    <Animated.View pointerEvents={on ? 'auto' : 'none'} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, { zIndex: 0 }, style]}>
       {children}
     </Animated.View>
   );

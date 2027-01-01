@@ -1,9 +1,11 @@
 // Logging food (docs/food.md, stage 2): through the real engine, so it saves, survives a reopen and has Undo.
 import { describe, expect, it } from 'vitest';
 import type { FoodLog } from '../../src/engine/model';
+import type { Food } from '../../src/food/types';
 import { Engine } from '../../src/engine/engine';
 import { foodById } from '../../src/food/library';
-import { changeFood, defaultMeal, logFoods, measure, readFood, readyItems, removeFoods, scale } from '../../src/food/log';
+import { amountFirst } from '../../src/food/search';
+import { changeFood, defaultMeal, lentSlice, logFoods, measure, readFood, readyItems, removeFoods, scale } from '../../src/food/log';
 import { fresh, TZ } from '../engine/helpers';
 
 const skyr = foodById('dtu:1693')!; // Skyr, 0.2 % fedt
@@ -33,6 +35,10 @@ describe('amounts and numbers', () => {
     expect(defaultMeal(Date.parse('2026-12-03T19:00:00+01:00'), TZ)).toBe('dinner');
     expect(defaultMeal(Date.parse('2026-12-03T23:30:00+01:00'), TZ)).toBe('snack');
   });
+  it('calls what is eaten in the night a snack, until his new day begins', () => {
+    const night = (t: string, dayStart?: number) => defaultMeal(Date.parse(`2026-12-30T${t}:00+01:00`), TZ, dayStart);
+    expect([night('00:26'), night('03:59', 4), night('04:30'), night('04:30', 5), night('05:00', 5)]).toEqual(['snack', 'snack', 'breakfast', 'snack', 'breakfast']);
+  });
 });
 
 describe('logging through the engine', () => {
@@ -40,7 +46,7 @@ describe('logging through the engine', () => {
     const { e, idb, name, c } = await fresh();
     c.set(at);
     const a = action(logFoods([{ food: skyr, qty: { amount: 200, unit: 'g' } }, { food: egg, qty: { amount: 2, unit: 'portion', portionId: 'p0' } }], when));
-    expect(a.label).toBe('Logged 200 g Skyr, 0.2 % fedt and 2 × 1 æg ~55 g Æg, høne, frilands høns, rå');
+    expect(a.label).toBe('Logged 200 g Skyr, 0.2 % fat and 2 × egg (about 110 g) Eggs, chicken, free-range (outdoor) hens, raw');
     expect((await e.run(a).result).status).toBe('saved');
     e.close?.();
     const again = await Engine.open({ idb, name, now: c.now, tz: () => TZ });
@@ -81,6 +87,19 @@ describe('logging through the engine', () => {
     if ('error' in sw) throw new Error(sw.error);
     await e.run(sw.action).result;
     expect(foods(e)[0]).toMatchObject({ foodRef: 'dtu:33', grams: 200 });
+  });
+
+  it('says what changed: the amount for the same food, the food for a swap', async () => {
+    const { e } = await fresh();
+    await e.run(action(logFoods([{ food: skyr, qty: { amount: 180, unit: 'g' } }], when))).result;
+    const rec = foods(e)[0], label = (r: FoodLog, ch: Parameters<typeof changeFood>[1]) => action(changeFood(r, ch)).label;
+    expect(label(rec, { qty: { amount: 150, unit: 'g' } })).toBe('Changed Skyr, 0.2 % fat: 180 g → 150 g');
+    // a food the library doesn't have is rebuilt from the log and handed over with the new amount: still no swap
+    const own = { ...rec, name: 'Salmon', foodRef: undefined };
+    expect(label(own, { qty: { amount: 150, unit: 'g' }, food: { ...skyr, id: 'log:x', name: 'Salmon', nameEn: undefined } })).toBe('Changed Salmon: 180 g → 150 g');
+    expect(label(rec, { qty: { amount: 180, unit: 'g' }, meal: 'snack' })).toBe('Changed Skyr, 0.2 % fat');
+    expect(label(rec, { food: milk })).toMatch(/^Changed Skyr, 0.2 % fat → /);
+    expect(label(rec, { qty: { amount: 2, unit: 'portion', portionId: 'p0' }, food: egg })).toMatch(/→ Eggs, chicken/);
   });
 
   it('scales a logged food that is no longer in the library', async () => {
@@ -189,6 +208,37 @@ describe('never a confident wrong log', () => {
   });
 });
 
+describe('slices of a bread that has no slice of its own (OnePlus, 31 Dec)', () => {
+  const said = (text: string, id: string) => readFood(text, { boost: (f) => (f.id === id ? 0.5 : 0) }).picks[0];
+  it('takes the weight of a slice from the bread of the same name, as an estimate in grams', () => {
+    const p = said('2 skiver rugbrod', 'dtu:413');
+    expect([p.food?.id, p.problem]).toEqual(['dtu:413', 'needsGrams']);
+    expect(lentSlice(p)).toMatchObject({ food: { id: 'dtu:413' }, qty: { amount: 90, unit: 'g' }, estimated: true });
+    expect(lentSlice(p).problem).toBeUndefined();
+  });
+  it('knows his own bread by its English name or with the baker in front, and no other bread (OnePlus, 31 Dec)', () => {
+    const own = (name: string, text: string) => {
+      const food: Food = { id: 'own:bread', source: 'own', name, basis: 'g', per100: { kcal: 210, protein: 6 }, portions: [] };
+      const p = readFood(text, { extra: [food], boost: (f) => (f.id === food.id ? 0.15 : 0) }).picks[0];
+      expect([p.food?.id, p.problem], `${name}: ${text}`).toEqual(['own:bread', 'needsGrams']);
+      return lentSlice(p).qty;
+    };
+    const two = { amount: 90, unit: 'g' };
+    expect(own('Rye bread', '2 slices rye bread')).toEqual(two);
+    expect(own('Rye bread', '2 skiver rugbrod')).toEqual(two);
+    expect(own('Schulstad rugbrød', '2 skiver rugbrød')).toEqual(two);
+    expect(own('Schulstad rye bread', '2 slices rye bread')).toEqual(two);
+    // never the slice of a plain white bread
+    expect(own('Pumpkin bread', '2 slices pumpkin bread')).toBeUndefined();
+  });
+  it('leaves what is sure, and what is not slices, alone', () => {
+    const sure = readFood('2 skiver rugbrød').picks[0];
+    expect(lentSlice(sure)).toBe(sure);
+    const glass = said('2 glas rugbrod', 'dtu:413');
+    expect(lentSlice(glass)).toBe(glass);
+  });
+});
+
 describe('raw or cooked, when not said (6 Dec)', () => {
   it('asks for rice and pasta instead of logging the raw one, and logs what was said', () => {
     for (const q of ['200 g ris', '250 g pasta']) {
@@ -201,5 +251,19 @@ describe('raw or cooked, when not said (6 Dec)', () => {
   });
   it('leaves foods without a cooked twin alone', () => {
     expect(readFood('250 g skyr').picks[0].problem).toBeUndefined();
+  });
+});
+
+describe('the amount said after the food', () => {
+  const read = (t: string) => readFood(t).picks.map((p) => `${p.food?.nameEn ?? p.food?.name}|${p.qty?.amount} ${p.qty?.unit}`);
+  it('is the same as before it, alone and in a list', () => {
+    for (const t of ['skyr 200 g', 'skyr 200g', 'skyr, 200 g', 'Skyr 200 gram']) expect(read(t), t).toEqual(read('200 g skyr'));
+    expect(readyItems(readFood('skyr 200 g'))).toHaveLength(1);
+    expect(read('skyr 200 g, banana 120 g')).toEqual(read('200 g skyr, 120 g banana'));
+    expect(read('skyr 200 g and a banana')).toEqual(read('200 g skyr and a banana'));
+    expect(read('150 g skyr og banan 120 g')).toEqual(read('150 g skyr og 120 g banan'));
+  });
+  it('a number that belongs to the name stays in it', () => {
+    for (const t of ['skyr 0,2 %', '7up', 'omega 3', 'Whey 100', 'bench 80 kg', '1,5 dl milk', '200 g skyr']) expect(amountFirst(t)).toBe(t);
   });
 });

@@ -151,7 +151,8 @@ export const PLAYBOOKS: Playbook[] = [
     cover: [
       'Answer the question asked first (train today or not), from the plan in FACTS: if nothing is planned today, rest is the answer.',
       'Believe the person over the device. If they say they slept badly and the tracker shows a normal night, say trackers can count lying awake as sleep, so go by how they feel. Never ask them to confirm what they just told you.',
-      'Give a simple rule for the next session: if the warm-up feels heavy, keep the weights and drop a set per exercise; if they are still wiped, move it.',
+      // 24 Dec: "if the warm-up feels heavy, drop a set per exercise" came in five answers out of five, two with a list of warning signs
+      'One bad night changes nothing in the plan: practice and the next session go on with the same weights and sets. Say that once, in a few words, and in the answers after it speak of something else. Only when they ask how to get through the session: go by the warm-up, and when it really is not there, a set less rather than less weight.',
       // 1 Dec panel: "6.9 h, under the 7 adults need, matters more than one bad night" read as a lecture over 0.1 h (Fable, Codex)
       'Separate last night from the pattern only when the pattern is real: if the average in FACTS is well under the seven hours or more adults need (half an hour or more short, or several nights under six; knowledge pack, recovery), say so in one line, as the bigger lever. An average near seven is not worth a line.',
       'Move load, not discipline: before adding anything, count the whole week including work.',
@@ -162,10 +163,10 @@ export const PLAYBOOKS: Playbook[] = [
     ],
     stop: [
       'Distinguish a rough night from daytime sleepiness that makes everyday activity unsafe. Address the immediate situation in proportion.',
-      'Dizzy, a racing heart, or straight off a night shift with no sleep: skip the heavy session that day.',
+      'When they say themselves that they are dizzy, have a racing heart or come straight off a night shift with no sleep: skip the heavy session that day. Never list such signs for them to watch for.',
     ],
     // 1 Dec panel: a copied "your watch" put a device in a sheet that names none (c01); the example holds no detail that may not fit
-    example: 'Nothing is planned today, so rest is the easy call. Your sleep log shows a normal night, but tracking can count lying awake as sleep, so go by how you feel. Tomorrow, if the warm-up feels heavy, keep the weights and drop a set per exercise; if you are still wiped, move the session.',
+    example: 'Nothing is planned today, so rest is the easy call. Your sleep log shows a normal night, but tracking can count lying awake as sleep, so go by how you feel. Tomorrow stays as planned: one short night costs you very little.',
   },
   {
     id: 'beginner-start', name: 'First weeks of training',

@@ -30,6 +30,11 @@ export function tokensFromSearchFold(folded: string): string[] {
   return folded.split(' ').filter((t) => t && !STOP.has(t)).map(stem);
 }
 
+/** Typed in a hurry: "igår", "skyr w/ honey", "rugbrød m. æg", "chicken n rice". */
+export const longhand = (text: string): string => text
+  .replace(/(?<!\p{L})(i)(går|dag|aftes|morges|morgen|nat|forgårs)(?!\p{L})/giu, '$1 $2')
+  .replace(/(?<=\p{L}\s+)(?:w\/|w(?=\s))\s*(?=[\p{L}\d])/giu, 'with ').replace(/(?<=\p{L}\s+)m[./]?\s+(?=[\p{L}\d])/gu, 'med ').replace(/(?<=\p{L}\s+)n\s+(?=[\p{L}\d])/gu, 'and ');
+
 /** Number words in both languages. "to", "en" and "et" are also ordinary words: readers use them only beside a unit. */
 export const NUMBER_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,

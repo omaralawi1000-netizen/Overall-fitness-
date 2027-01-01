@@ -1,0 +1,127 @@
+# targets
+| set my protein to 180 | target protein 180
+| make it 2500 calories | target kcal 2500
+| change my calorie goal to 2,400 | target kcal 2400
+| I want 180 grams of protein a day from now on | target protein 180; btn
+| lower my calories by 200 | target kcal 2400; btn
+| set protein to 180 >> go back | target protein 170
+| set protein to 180 >> hmm 175 | target protein 175
+| set calories to 900 | none
+| what's my protein goal? | none; says 170
+| should I eat more protein? | none; says .
+| what are my targets? | none; says 170
+| is 2600 too much for cutting? | none; says .
+da | sæt mit proteinmål til 180 | target protein 180
+da | jeg vil gerne ned på 2400 kalorier om dagen | target kcal 2400; btn
+da | hvad er mit kaloriemål? | none; says 2[.,]?600
+| set my water goal to 3 liters | target waterMl 3000
+# asking about the log
+| what have I eaten today? | none; says oat
+| how many calories do I have left? | none; says 2[.,]?210
+| how much protein have I had? | none; says 16
+| what did I eat yesterday? | none; says chicken|rice|bolognese|pasta
+| how much protein did I get yesterday? | none; says \d
+| did I drink enough yesterday? | none; says .
+| when did I last wrestle? | none; says .
+| did I hit my protein this week? | none; says .
+| how many times did I train last week? | none; says .
+| what did I have for dinner on Tuesday? | none; says chicken
+| how much did I lift on Tuesday? | none; says .
+| am I on track? | none; says .
+| how's my week going | none; says .
+| what's my average calories? | none; says .
+da | hvad har jeg spist i dag? | none; says oat|havre
+da | hvor meget protein mangler jeg? | none; says 154
+da | hvordan går det med min vægt? | none; says .
+da | hvad spiste jeg i tirsdags? | none; says kylling|chicken|ris
+# remembering
+| remember I'm lactose intolerant | note lactos
+| I'm allergic to nuts | note nut; any
+| I have a match on the 21st of November | note match; any
+| I don't eat pork | note pork
+| from now on I train in the morning | note morning; any
+| I like tuna now | says .; any
+| forget that I hate tuna | forgot tuna
+| what do you know about me? | none; says .
+| my goal is 80 kg by March | note 80; any
+| I'm turning 18 next week | says .; any
+| I broke up with my girlfriend | says .; any
+| my gym closes at 22 on weekdays | note 22; any
+da | husk at jeg ikke spiser svinekød | note svin
+da | jeg skal til stævne den 28. november | note st.vne; any
+da | glem det med tun | forgot tuna
+# questions
+| is creatine worth it? | none; says .
+| what should I eat before practice tonight? | none; says .
+| how many rest days do I need | none; says .
+| can I drink alcohol and still build muscle | none; says .
+| how do I lose fat without losing strength? | none; says .
+| what's a good dinner with what I have left today? | none; says .
+| is it bad to eat late | none; says .
+| 5 minute abs worth doing? | none; says .
+| why am I not getting stronger on bench? | none; says .
+| what's RPE? | none; says .
+| does coffee dehydrate you | none; says .
+| best protein source that isn't meat | none; says .
+| how do I fix my squat depth | none; says .
+| I have a match tomorrow, what do I eat? | says .; any
+| can you make me a meal plan for tomorrow | none; says .
+| is 7 hours of sleep enough | none; says .
+| what's the weather | none; says .
+| tell me a joke | none; says .
+| who won the champions league | none; says .
+| what can you do? | none; says .
+| can I log food by just talking to you? | none; says .
+da | hvor meget kreatin skal jeg tage? | none; says .
+da | er det dumt at træne på tom mave? | none; says .
+da | hvad er bedst før en kamp? | none; says .
+da | kan du anbefale en hurtig aftensmad med meget protein? | none; says .
+da | hvorfor taber jeg mig ikke? | none; says .
+# undo and fixing things from before
+| undo | says .; none
+| that's wrong | none; says .
+| delete my last entry | any; says .
+| the water I logged yesterday was 1 liter, not half | any; says .; btn
+| yesterday's dinner was only half the portion | any; says .; btn
+| I didn't have the shake yesterday | any; says .; btn
+| change yesterday's lunch to a burger | any; says .; btn
+| my weight on Monday was wrong, it was 83.2 | any; says .; btn
+da | slet min havregrød | gone oat
+da | havregrøden var kun 300 g | fix oat 300g
+# question inside a log
+19:30 | wrestled 90 min, how much should I eat now? | sport wrestl 90; says .
+08:30 | 85 this morning, why am I up? | kg 85; says .
+08:30 | slept 5 hours, should I skip pull today? | sleep 300; says .
+| ate 2 burgers, did I ruin my diet? | food burger 2x kcal 700-1400; says .
+| 1.5 liters so far, enough? | water 1500; says .; btn
+da 19:30 | 90 min brydning, hvad skal jeg spise? | sport wrestl 90; says .
+da | 200 g kylling og 200 g ris, hvor meget protein mangler jeg? | food kylling 200g; food ris 200g; says \d
+# friends
+19:30 | leg day done, 120 squat for 5 | set squat 120x5 *1
+19:30 | did a 10k, 52 min, new best | sport run 52
+| tennis 2 sets, about 80 minutes | sport tennis 80
+19:30 | hyrox training 1 hour | sport hyrox 60
+16:00 | gym with Lukas, chest and tris, he benched 120 | none; any
+| I'm vegan btw | note vegan
+| I'm a beginner, where do I start? | none; says .
+| I weigh 62 and want to gain, what do I eat? | says .; any
+| never tracked food before, how does this work | none; says .
+| got my period, feeling weak at the gym | says .; any
+| I have asthma, can I do sprints? | says .; any
+| only have dumbbells at home, what can I do for chest | none; says .
+| 3 scoops of ice cream, worth it | food ice kcal 250-600; any
+19:30 | volleyball 2 hours then mcdonalds, a mcfeast and a sprite | sport volley 120; foods 2 kcal 550-950
+da 19:30 | svømmede 1500 m på 35 min | sport swim 35
+da | jeg er begynder og vil gerne have større arme | says .; any
+da 22:30 | druk i går, 8 øl og en kebab | foods 2 kcal 1400-2700 -1
+# long and messy
+19:30 | ok so basically I had school then I ate like two rice cakes and a protein yogurt and then went to practice for an hour and a half | food rice 2x; food yog; sport wrestl 90
+| so um yesterday I ate really bad, like a whole bag of chips and a pizza, and today I only had the oatmeal, is that ok? | foods 2 kcal 1200-2700 -1; says .
+19:30 | right so lunch was 200 g chicken with 150 rice, then a banana around three, then a shake, and dinner is 300 g pasta | food chicken 200g @lunch; food rice 150g @lunch; food banana @snack; food shake; any
+| no no no not that one I mean the oatmeal should be 300 | fix oat 300g
+| what was I saying, oh yeah 200 g skyr | food skyr 200g
+| I ate, no wait, I drank a protein shake | food shake
+| two eggs no three eggs and a toast | food egg 3x; food toast
+| I was gonna have pizza but had 200 g chicken instead | food chicken 200g
+| did I log my lunch? if not it was 250 g chicken and rice | food . 250g kcal 270-480 @lunch; any
+da 19:30 | altså jeg spiste vel cirka et par stykker pizza og så noget is bagefter | foods 1-2 kcal 500-1200

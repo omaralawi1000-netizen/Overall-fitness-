@@ -48,7 +48,7 @@ let index: Entry[] | undefined;
 export function warmUp(foods: Food[] = allFoods()): void { index = foods.map(entry); }
 
 /** Same word, or one letter off in a word of 5+ letters. */
-function near(a: string, b: string): boolean {
+export function near(a: string, b: string): boolean {
   if (a === b) return true;
   if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
   let i = 0, j = 0, edits = 0;
@@ -62,10 +62,10 @@ function near(a: string, b: string): boolean {
 
 /** The same word, or its Danish plural or definite form: "bajer"/"bajere", "banan"/"bananer", "æble"/"æbler". */
 const DA_ENDINGS = ['e', 'r', 'er', 'en', 'et', 'ne', 'erne'];
-function same(x: string, t: string): boolean {
+export function same(x: string, t: string): boolean {
   if (x === t) return true;
   const [a, b] = x.length < t.length ? [x, t] : [t, x];
-  return a.length >= 3 && b.startsWith(a) && DA_ENDINGS.includes(b.slice(a.length));
+  return a.length >= 3 && b.startsWith(a) && DA_ENDINGS.includes(b.slice(a.length)) && b !== 'oster';
 }
 
 function fieldScore(f: { fold: string; toks: string[] }, qToks: string[], qFold: string): number {
@@ -130,7 +130,7 @@ const FOOD_WORDS: string[][] = [
   ['potato', 'kartoffel', 'kartofler'], ['sweet potato', 'sod kartoffel', 'sode kartofler'], ['chicken', 'kylling'],
   ['rice', 'ris'], ['oats', 'havregryn'], ['oatmeal', 'havregrod'], ['porridge', 'grod'], ['milk', 'maelk'],
   ['egg', 'aeg'], ['cheese', 'ost'], ['cottage cheese', 'hytteost'], ['cream cheese', 'flodeost'], ['bread', 'brod'],
-  ['rye bread', 'rugbrod'], ['wholegrain', 'fuldkorn'], ['beef', 'oksekod'], ['minced beef', 'hakket oksekod', 'oksefars'],
+  ['rye bread', 'rugbrod'], ['wholegrain', 'fuldkorn'], ['beef', 'oksekod'], ['minced beef', 'hakket oksekod', 'oksefars', 'ground beef'],
   ['pork', 'svinekod', 'grisekod'], ['salmon', 'laks'], ['tuna', 'tun'], ['cod', 'torsk'], ['shrimp', 'rejer', 'reje'], ['banana', 'banan'],
   ['apple', 'aeble'], ['orange', 'appelsin'], ['pear', 'paere'], ['strawberry', 'jordbaer'], ['blueberry', 'blabaer'],
   ['raspberry', 'hindbaer'], ['grape', 'vindrue'], ['carrot', 'gulerod'], ['cucumber', 'agurk'], ['tomato', 'tomat'],
@@ -170,6 +170,33 @@ export function queryVariants(q: string): string[] {
   return [...out];
 }
 
+/** The words said are the whole of one of the food's names ("skyr", "cooked rice", "Arla Skyr"), not just a part of one. */
+export function isNamed(food: Food, said: string): boolean {
+  const { toks, fold } = field(searchQuery(said));
+  const e = entry(food);
+  return toks.length > 0 && ([...e.fields, ...e.words].some((f) => f.toks.length === toks.length && toks.every((t) => f.toks.some((x) => same(x, t))))
+    || (fold.length >= 6 && e.joined.includes(glue(fold))));
+}
+
+/**
+ * The food he named, not its words the other way round: a database name "Chocolate, milk" is milk chocolate (head word
+ * first, what kind after the comma), so "chocolate milk" (a drink: head word last) is never it (Codex round 43). Only
+ * names with a comma are read so; a name is turned round when his head word is only a qualifier there and its head word
+ * only a qualifier in his words.
+ */
+export function notTurned(asked: string, f: Food): boolean {
+  const said = tokens(asked.replace(/\d+(?:[.,]\d+)?\s*%/g, ' ')).filter((t) => /\p{L}/u.test(t));
+  if (said.length < 2) return true;
+  const head = said.at(-1)!, rest = said.slice(0, -1);
+  return [f.name, f.nameEn ?? ''].every((n) => {
+    const [first, ...after] = n.split(',');
+    if (!after.length) return true;
+    const own = tokens(first), qual = tokens(after.join(' '));
+    const its = own.at(-1);
+    return !(its && its !== head && !own.includes(head) && qual.includes(head) && rest.includes(its));
+  });
+}
+
 export interface Hit { food: Food; score: number }
 export interface SearchOptions {
   limit?: number;
@@ -179,6 +206,20 @@ export interface SearchOptions {
   foods?: Food[];
   /** search these as well as the library (foods only your log knows: see recent.ts) */
   extra?: Food[];
+}
+
+const AMOUNT = String.raw`\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|kg|ml|cl|dl|l|stk|x)`, FIRST = new RegExp(`^(?:${AMOUNT}|\\d+(?!\\s*(?:g|kg|ml|cl|dl|l)$))\\s+(?=\\D)`, 'i'), LAST = new RegExp(`^(.*\\D)\\s+${AMOUNT}$`, 'i');
+/** "2 slices of", "en skive", "1 spsk": how much, in what he counts in. "2 glass noodles" is a food. */
+const COUNTED = /^(?:\d+(?:[.,]\d+)?|½|half an?|an?|one|two|three|four|en halv|et halvt|en|et|to|tre|fire)\s+(?:(?:big|large|small|store?|små|lille)\s+)?(?:slices?|skiver?|pieces?|stykker?|cups?|kop(?:per)?|glass(?:es)?(?!\s+noodles?)|glas|cans?|dåser?|bottles?|flasker?|bowls?|skåle?|plates?|tallerkene?r?|handfuls?|håndfulde?|scoops?|portions?|portioner|servings?|tbsp|tsp|(?:table|tea)spoons?|spsk|tsk|(?:spise|te)ske(?:er)?)\s+(?:(?:of|af)\s+)?(?=\S)/iu;
+/** What was typed without its amount: "200 g skyr", "2 eggs", "2 slices of bread" and "skyr 200 g" look for the food. "7up", "1,5% milk" and a lone "200 g" stay. */
+export const withoutAmount = (q: string) => q.trim().replace(COUNTED, '').replace(FIRST, '').replace(LAST, '$1').trim();
+/** "skyr 200 g" → "200 g skyr", for every part of a list that is said that way round, and "skyr, 200 g". The rest stays as it is. */
+export function amountFirst(text: string): string {
+  const turn = (x: string) => x.replace(/^([^\d,]+?)\s+(\d+(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml|cl|dl|l|liter|litres?|liters?)$/iu, '$2 $3 $1');
+  const one = /^([^\d,]+),\s*(\d[^,]*)$/u.exec(text.trim()), whole = one && `${one[1]} ${one[2]}`;
+  if (whole && turn(whole) !== whole) return turn(whole);
+  // the marks between the parts stay: "1,5 dl milk" is one part
+  return text.trim().split(/(\s*,(?!\d)\s*|\s*\+\s*|\s+(?:and|og)\s+)/iu).map((x, i) => (i % 2 ? x : turn(x))).join('');
 }
 
 /** Foods matching what was typed or said, best first. Empty for an empty query. */

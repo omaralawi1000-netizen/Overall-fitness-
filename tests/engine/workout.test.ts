@@ -93,7 +93,7 @@ describe('workout states', () => {
   it('unticking a set stops the rest it started', async () => {
     const w = await workout();
     await w.tick(0);
-    await w.e.commit({ type: 's', label: 'untick', ops: untickSet(w.s(), w.set(0)) });
+    await w.e.commit({ type: 's', label: 'untick', ops: untickSet(w.e.allRecords(), w.s(), w.set(0), w.c.now()) });
     expect(w.s().rest).toBeUndefined();
     expect(w.set(0).done).toBeUndefined();
   });
@@ -133,6 +133,14 @@ describe('the rest timer survives anything', () => {
     expect(restLeftMs(w.s().rest, w.c.now())).toBe(0);
     await w.e.commit({ type: 'r', label: 'skip', ops: skipRest(w.s()) });
     expect(w.s().rest).toBeUndefined();
+  });
+
+  it('+30 on a rest that is over starts 30 seconds from now; on a paused one the whole rest grows too', () => {
+    const rest = { startedAt: 0, endsAt: 60_000, totalSec: 60 };
+    const set = (r: object, now: number, sec: number) => (adjustRest({ id: 'w', rest: r } as never, sec, now)[0] as { set?: { rest?: unknown } }).set?.rest;
+    expect(set(rest, 100_000, 30)).toMatchObject({ endsAt: 130_000, totalSec: 90 });
+    expect(set(rest, 100_000, -15)).toMatchObject({ endsAt: 100_000 });
+    expect(set({ ...rest, pausedLeftMs: 55_000 }, 5_000, 30)).toMatchObject({ pausedLeftMs: 85_000, totalSec: 90 });
   });
 
   it('property: the time left only ever goes down as the clock moves (no jumps back)', () => {

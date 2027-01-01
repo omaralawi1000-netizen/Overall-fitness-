@@ -100,6 +100,7 @@ async function start(records = 3) {
   const eng = {
     get readOnly() { return e.readOnly; },
     allRecords: () => e.allRecords(),
+    meta: (key: string) => e.meta(key),
     async stored() {
       s.exports++;
       s.mostAtOnce = Math.max(s.mostAtOnce, ++s.atOnce);

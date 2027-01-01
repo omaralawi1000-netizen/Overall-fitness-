@@ -7,5 +7,5 @@ export default defineConfig({
   root: resolve(import.meta.dirname, 'src/debug'),
   base: './',
   build: { outDir: resolve(import.meta.dirname, 'dist/engine'), emptyOutDir: true },
-  test: { root: import.meta.dirname, include: ['tests/**/*.test.ts'] },
+  test: { root: import.meta.dirname, include: ['tests/**/*.test.ts'], setupFiles: ['tests/like-the-phone.ts'] },
 });

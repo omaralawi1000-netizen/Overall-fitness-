@@ -20,7 +20,7 @@ export function Menu({ open, title, sub, children, choices, onClose }: {
         {children}
         <View style={s.list}>
           {choices.filter((c) => !c.off).map((c, i) => (
-            <Press key={c.label} label={c.label} onPress={c.onPress} style={[s.item, i > 0 && s.line]}>
+            <Press on="fixed" key={c.label} label={c.label} onPress={c.onPress} style={[s.item, i > 0 && s.line]}>
               <Text style={[s.itemText, c.tone === 'stop' && { color: C.stop }]}>{c.label}</Text>
             </Press>
           ))}

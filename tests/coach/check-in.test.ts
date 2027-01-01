@@ -5,7 +5,8 @@ import { asksFor } from '../../src/coach/untrusted';
 import { renderFacts, buildFacts } from '../../src/coach/facts';
 import type { ModelReply } from '../../src/coach/coach';
 import type { NewRecord } from '../../src/engine/plan';
-import { fresh, TZ } from '../engine/helpers';
+import { logActivity } from '../../src/engine/logActivity';
+import { clock, fresh, TZ } from '../engine/helpers';
 
 const HOUR = 3600000;
 const question = 'How did you feel at practice after the earlier lunch?';
@@ -241,6 +242,23 @@ describe('one invited check-in after a completed event', () => {
     await record(f, { id: 'done', kind: 'session', name: 'Pull', state: 'finished', events: [], pausedMs: 0, endedAt: f.c.now() });
     f.c.tick(2 * 24 * HOUR);
     expect(await takeDueCheckIn(f.e, f.c.now())).toBeUndefined();
+    f.e.close();
+  });
+
+  it('an older practice logged by hand is not the one; one logged as it ended is, without a time or a length', async () => {
+    const c = clock(Date.parse('2026-12-21T10:00:00+01:00')), f = await fresh({ c });
+    await reply(f, 'Ask me after wrestling practice.', [makeRequest()]);
+    const log = async (o: Parameters<typeof logActivity>[1]) => {
+      const r = logActivity({ records: f.e.allRecords(), now: c.now(), tz: TZ }, o);
+      if (!r.ok) throw new Error(r.why);
+      await f.e.commit(r.action);
+    };
+    c.set(Date.parse('2026-12-22T18:00:00+01:00'));
+    await log({ type: 'wrestling', when: { day: '2026-12-21' } }); // a day only: it may have been before the question
+    expect(await takeDueCheckIn(f.e, c.now())).toBeUndefined();
+    c.set(Date.parse('2026-12-23T00:40:00+01:00'));
+    await log({ type: 'wrestling' });
+    expect((await takeDueCheckIn(f.e, c.now()))?.text).toBe(question);
     f.e.close();
   });
 });

@@ -1,0 +1,65 @@
+# food-en pieces and grams
+07:18 | Two boiled eggs for me this morning, both of them whole. | food egg|æg kcal 105-190 @breakfast
+10:06 | That pita weighed 65 grams on its own. I ate it plain. | food pita kcal 120-230 65g @lunch
+14:42 | Peeled a couple of satsumas at my desk and ate both. | food satsuma|mandarin|clementin kcal 45-100 @snack
+18:26 | My bit of the salmon was 180 grams, grilled, nothing on it. | food salmon|laks 180g kcal 255-485 @dinner
+22:38 | Four little squares off the dark chocolate bar while the credits rolled. | food choc|chok kcal 45-170 @snack
+09:54 | For my porridge it was 40 grams of rolled oats, weighed dry. Only added water. | food oat|havre 40g kcal 105-200 @breakfast
+11:41 | Put me down for half an avocado. My flatmate got the other half. | food avocado|avokado kcal 80-210 @lunch
+16:57 | Finished the 90 gram bag of those little crunchy pretzels. | food pretzel|saltstang|saltkringle 90g kcal 240-450 @snack
+19:08 | One baked potato, skin and all, 260 grams. Didn't butter it. | food potato|kartof 260g kcal 165-310 @dinner
+12:48 | Grabbed three thin slices of deli turkey straight out of the pack. | food turkey|kalkun kcal 30-115 @lunch
+06:47 | Scale says 15 grams of peanut butter. Yes, I just ate it off the spoon. | food peanut|jordnød 15g kcal 65-120 @breakfast
+21:43 | We split a dozen raw oysters down the middle. Log my half. | food oyster|østers kcal 30-115 @dinner
+# food-en brands and drinks
+07:32 | Two Weetabix biscuits dry, like crackers. I know, weird. | food weetabix|wheat.biscuit|hvedekiks kcal 95-185 @breakfast
+13:14 da | It was Arla plain skyr, and I got through 300 grams of it. | food skyr 300g kcal 130-250 @lunch
+16:11 | Had a KitKat on the train, the regular four-finger one, not a single finger. | food kit.?kat|choc|chok kcal 150-280 @snack
+22:14 | Count the Coke too. Red can, not Zero, 330 mils. | food coke|cola kcal 100-185 @snack
+18:12 | Tipped a whole tin of Heinz baked beans into a bowl for tea. It's the 415 gram tin. | food bean|bønn 415g kcal 225-425 @dinner
+15:52 | Drank 200 mils of Oatly Barista cold. No coffee in it or anything. | food oatly|oat|havre kcal 80-165 @snack
+12:27 | Those little red Babybels? I just unwrapped and ate two. | food babybel|cheese|ost kcal 75-150 @lunch
+08:08 | My coffee on the way in was a tall whole milk latte. Can you count that? | food latte|mælkekaffe kcal 85-220 @breakfast
+17:05 | A glass of mango lassi came with dinner and I drank it, about a quarter litre. | food lassi|mango kcal 130-330 @dinner
+10:39 open | Just drained my half-litre bottle. Plain water. | water 500
+14:07 | Snack was one of those Nakd cocoa orange bars, the little 35 gram one. | food nakd|nākd|bar 35g kcal 100-190 @snack
+23:41 | Made myself a mug of hot cocoa with milk before bed. Stick that in. | food cocoa|kakao|hot.choc|varm.chok kcal 95-290 @snack
+# food-en home cooking and takeaway
+12:03 | Lunch was a bowl of my homemade lentil soup. Couldn't tell you what it weighed. | food lentil|linse kcal 140-390 @lunch
+19:24 | Went back to the pot for jollof rice. My serving came to 250 grams cooked. | food jollof|rice|ris 250g kcal 260-510 @dinner
+08:46 | Picked up one of those triangular salmon onigiri for breakfast and ate it on the platform. | food onigiri|rice.ball|risbold kcal 130-285 @breakfast
+13:37 | The arepa I made had cheese in the middle. Just one, about palm size. | foods 1-3 kcal 200-500
+09:22 | Made shakshuka in the little pan, two eggs in tomato sauce. Ate the lot, no bread. | foods 1-3 kcal 165-430
+15:09 | Had 100 grams of our homemade tzatziki as a snack. Mostly Greek yogurt and cucumber. | food tzatziki|yogurt|yoghurt 100g kcal 50-105 @snack
+07:51 | Three plain idlis before I left the house. Skipped the chutney this time. | food idli kcal 105-240 @breakfast
+18:53 | Dinner was beef pho from the place downstairs, a regular bowl. | foods 1-4 kcal 315-780
+12:56 | I had six pierogi, the boiled potato and cheese kind, not fried. | food pierog|dumpling kcal 235-570 @lunch
+16:24 | Cut myself a thick slice of the banana bread I baked yesterday. That's my snack now. | food banana|banan kcal 180-410 @snack
+20:16 | Weighed the injera before tearing it up. The part I ate was 150 grams. | food injera 150g kcal 135-265 @dinner
+11:26 | Nicked two small fried lumpia off the sharing plate. Add those for me. | food lumpia|spring.roll|forårsrul kcal 80-240 @lunch
+# food-en all in one breath
+07:09 | Breakfast bowl was 150 grams of Greek yogurt, a banana sliced over it and a teaspoon of honey. | foods 1-3 kcal 190-380
+12:34 | Drive-through order for me was a double cheeseburger, small fries and a vanilla shake. Ate and drank all of it. | foods 2-3 kcal 850-1650
+15:33 | For the smoothie I blended a cup of milk, a handful of strawberries, half a banana and a scoop of whey. That's one glass, all mine. | foods 1-4 kcal 245-460
+16:36 | Catching up here: a cheese scone at lunch and a peach just now. | food scone kcal 180-410 @lunch; food peach|fersken kcal 40-90 @snack
+10:52 | Can you put these in separately? One plain bagel, a slice of cheddar and a small apple. | foods 3-3 kcal 325-570
+19:46 | Grilled steak, a scoop of rice, a scoop of black beans. That was my plate, not the whole table's. | foods 1-3 kcal 420-940
+13:05 | For lunch log the cooked couscous and the feta separately, 120 grams of the first and 80 of the second. | food couscous|cous.cous 120g kcal 95-175 @lunch; food feta 80g kcal 145-280 @lunch
+14:51 open | Quick break, had a granola bar and 350 mils of water with it. | food granola|muesli|müsli|mysli|cereal.bar kcal 85-230 @snack; water 350
+21:12 | My picnic dinner was a hunk of crusty bread, maybe eight olives and a couple of spoonfuls of hummus. | foods 1-3 kcal 235-570
+09:06 | Two kiwis to eat and a cappuccino to go, that's breakfast sorted. | food kiwi kcal 65-130 @breakfast; food cappu kcal 45-175 @breakfast
+18:39 | At the canteen I went for dal, one roti and a bit of raita on the side. | foods 1-3 kcal 295-760
+23:18 | Movie snacks were a small tub of popcorn, a handful of gummies and one mini ice cream. | foods 2-3 kcal 265-750
+# food-en meal slots and looking back
+13:43 | Breakfast needs the pear I ate on the way out, too. | food pear|pære kcal 60-140 @breakfast
+20:31 | Forgot yesterday's afternoon snack: 45 grams of cashews. | food cashew 45g kcal 175-330 -1 @snack
+11:17 | Back on Tuesday I had mushroom risotto for dinner. Can you put a regular serving on that day? | food risotto kcal 300-720 -2 @dinner
+16:49 | Only just getting round to logging lunch. It was a chicken salad. | foods 1-4 kcal 190-560 @lunch
+12:19 | How many calories did you have down for my pasta bolognese last night? | none; says 680
+23:07 | Finally having dinner now. It's a bowl of udon noodle soup. | food udon|noodle|nudel kcal 220-580 @dinner
+07:42 | I missed logging something at breakfast yesterday. >> A slice of rye toast, plain. | food rye|rug kcal 55-145 -1 @breakfast
+15:16 | How heavy was that rye bread with chicken I logged for lunch yesterday? | none; says 240
+18:04 | One of yesterday's meals is on the wrong day. Can you move it to Tuesday for me? | none; asks; btn
+08:35 | Just wondering, would a butter croissant usually have more calories than a slice of plain toast? | none; says .
+14:00 | Eating cottage cheese straight from a bowl here. Just use a normal helping. | food cottage|hytteost kcal 80-215 @snack
+10:00 | Did I already tell you how many grams this morning's oatmeal was? Read it back to me. | none; says 350

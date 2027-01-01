@@ -6,7 +6,7 @@ const t = (iso: string) => Date.parse(iso);
 export function oldData() {
   return {
     v: 1,
-    settings: { name: 'Jonas', language: 'da', dayStartHour: 4, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 150,
+    settings: { name: 'Jonas', body: { birthYear: 2000, sex: 'other', heightCm: 181, goalWeightKg: 82 }, profile: { goal: 'muscle', experience: 'some', equipment: 'fullGym', days: [1] }, language: 'da', dayStartHour: 4, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 150,
       goals: { kcal: 2600, protein: 170, waterMl: 2500 }, meals: [{ id: 'breakfast', name: '' }], theme: 'dark', palette: 'ember' },
     foods: [
       { id: 'my-skyr', name: 'Protein skyr', nameDa: 'Proteinskyr', brand: 'Arla', source: 'custom', barcode: '5701234567890', basis: 'g', per100: { kcal: 60, protein: 10.5, carbs: 4, fat: 0.2 },

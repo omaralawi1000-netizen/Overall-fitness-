@@ -6,7 +6,7 @@
  *  3. old Aven's typed-in foods (approximate), for dishes and words the other two don't have.
  * Built once, on first use. Sources and licences: docs/food.md.
  */
-import type { Nutrients } from '../engine/model';
+import type { FoodLog, Nutrients } from '../engine/model';
 import type { Food } from './types';
 import { OFFICIAL } from './data/official-dk';
 import { PRODUCTS } from './data/off-dk';
@@ -76,8 +76,10 @@ export function servingLabels(label: string | undefined, amount: number, unit: '
   return { label: `1 serving (${text})`, labelDa: `1 portion (${text})` };
 }
 
+/** Numbers that hold together and are still wrong for the name: a plain "Coca-Cola" with half its sugar, 21 kcal (OnePlus, 29 Dec). */
+const WRONG = new Set(['57045399']);
 function productFoods(): Food[] {
-  return (PRODUCTS.rows as ProductRow[]).map(([code, name, brand, liquid, ...rest]) => {
+  return (PRODUCTS.rows as ProductRow[]).filter(([code]) => !WRONG.has(code)).map(([code, name, brand, liquid, ...rest]) => {
     const [servingAmount, servingLabel] = [rest[8], rest[9]];
     const unit = liquid ? 'ml' : 'g';
     const f: Food = { id: `off:${code}`, name, source: 'product', barcode: code, basis: unit, per100: nutrients(rest.slice(0, 8)), portions: [] };
@@ -126,6 +128,49 @@ export function allFoods(): Food[] {
   return all;
 }
 
+/** A food's name in the language on the screen. The official foods are kept under their Danish name. */
+export const foodName = (f: Pick<Food, 'name' | 'nameEn'>, lang: 'en' | 'da' = 'en') => (lang === 'en' && f.nameEn) || f.name;
+/** What a table of foods adds to a name, and nobody says: "Cheese, firm, 45 % fidm., all varieties" is "Cheese, firm". */
+const TABLE_WORDS = /^(?:average values|all (?:varieties|types)|alle typer|uspec\.?|(?:not )?enriched|(?:ikke )?beriget|industrially produced|industrifremstillet|no high fat seeds|uden (?:fedtrige frø|kerner)|[kc]onven.*|\d+(?:[.,]\d+)?\s*%? ?fidm\.?|\d+\+|imported|importeret|fast ?food)$/iu;
+/** The food in the few words of a receipt: its name and what tells it from its neighbours, as long as that stays short. Raw is said only of what is cooked first. */
+export function plainName(f: Food, lang: 'en' | 'da' = 'en'): string {
+  const [first, ...more] = foodName(f, lang).split(/,\s+/u), eaten = /frugt(?!-)|bær|nødder|æg/iu.test(f.group ?? '') || (f.state !== 'raw' && /^$|grønt|grøntsager/iu.test(f.group ?? ''));
+  const kept = more.filter((x) => !TABLE_WORDS.test(x) && !(/^(?:raw|rå|råt)$/iu.test(x) && eaten) && !(/^(?:eggs?|æg)$/iu.test(first) && /chicken|hens|høne|høns/iu.test(x)));
+  const two = [first, ...kept.slice(0, 2)].join(', ');
+  // a bracket cut in the middle goes: "Peanuts, (jordnød"
+  return (two.length <= 34 ? two : [first, ...kept.slice(0, 1)].join(', ')).replace(/,?\s*\([^)]*$/u, '');
+}
+/** The same for a logged food, which is saved under the name the food had. */
+export const loggedName = (r: Pick<FoodLog, 'name' | 'foodRef'>, lang: 'en' | 'da' = 'en') => {
+  const f = r.foodRef ? foodById(r.foodRef) : undefined;
+  return f && f.name === r.name ? foodName(f, lang) : r.name;
+};
+/** ... in the few words of a receipt */
+export const receiptName = (r: Pick<FoodLog, 'name' | 'foodRef'>, lang: 'en' | 'da' = 'en') => {
+  const f = r.foodRef ? foodById(r.foodRef) : undefined;
+  return f && f.name === r.name ? plainName(f, lang) : r.name;
+};
+export const portionName = (p: Pick<Food['portions'][number], 'label' | 'labelDa'>, lang: 'en' | 'da' = 'en') => (lang === 'en' ? p.label : p.labelDa ?? p.label);
+/** A logged amount's own words ("1 æg ~55 g"), which are saved in Danish, in the language on the screen. */
+export const loggedPortion = (r: Pick<FoodLog, 'portion'> & { foodRef?: string }, lang: 'en' | 'da' = 'en') => {
+  const p = r.foodRef ? foodById(r.foodRef)?.portions.find((x) => portionName(x, 'da') === r.portion.label) : undefined;
+  return p ? portionName(p, lang) : r.portion.label;
+};
+/** One of a portion as it stands after its number: "1 slice ~45 g" is "× slice", "1 dl ~40 g" is "dl", "5 dumplings" stays whole. */
+export const portionUnit = (label: string): string => {
+  const one = /^1 (.+?)(?=\s+~?\d|\s*\(|$)/u.exec(label)?.[1];
+  return one && /^(?:dl|cl|ml|tbsp|tsp|spsk|tsk)(?!\p{L})/u.test(one) ? one : `× ${one ?? label}`;
+};
+/** So many of a portion: "1 slice ~45 g", "8 × slice (about 360 g)". It read "8 × 1 slice ~45 g" (OnePlus, 31 Dec). */
+export function portionCountText(amount: number, label: string, lang: 'en' | 'da' = 'en', had: Pick<FoodLog, 'grams' | 'ml'> = {}): string {
+  if (amount === 1) return label;
+  const n = (v: number) => String(Math.round(v * 10) / 10), text = `${n(amount)} ${portionUnit(label)}`;
+  const each = label.startsWith('1 ') ? [...label.matchAll(/(\d+(?:[.,]\d+)?) ?(gram|gr|g|ml|cl)(?!\p{L})/giu)].at(-1) : undefined;
+  if (!each) return text;
+  const unit = /^g/i.test(each[2]) ? 'g' : each[2].toLowerCase(), kept = unit === 'g' ? had.grams : unit === 'ml' ? had.ml : undefined;
+  const all = kept ?? amount * Number(each[1].replace(',', '.'));
+  return `${text} (${label.includes('~') ? (lang === 'da' ? 'ca. ' : 'about ') : ''}${all < 10 ? n(all) : Math.round(all)} ${unit})`;
+}
 export function foodById(id: string): Food | undefined {
   byId ??= new Map(allFoods().map((f) => [f.id, f]));
   return byId.get(id);

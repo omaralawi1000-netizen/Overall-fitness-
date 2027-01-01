@@ -1,0 +1,74 @@
+# train sport sessions
+07:40 | Jogged twelve minutes out and fourteen back. Count the whole run. | sport run|jog|løb 26
+da 09:10 | Jeg var med til hele brydetræningen i går, fra halv syv til otte om aftenen. Den mangler i loggen. | sport wrestl|bryd 90 -1
+18:50 | I was at the pool for an hour, but only 35 minutes of that was swimming. Use the pool time without the changing-room bit. | sport swim|svøm 35
+da 16:20 | Tog cyklen hjem i stedet for toget. Halvtreds minutter i sadlen, den må godt tælle som motion. | sport cycl|bik|cykl 50
+19:40 | Five-a-side tonight was two twenty-minute halves. Leave halftime out of my football time. | sport soccer|football|fodbold 40
+10:15 | That little yoga video I just finished was 25 minutes, even though the title says thirty. Put down what I did. | sport yoga 25
+da 20:10 | Vi havde ingen udskiftere til håndbold i dag, så jeg spillede samtlige tres minutter. Få kampen med. | sport handball|håndbold 60
+14:05 | Got on the rowing machine at one twenty, got off at five to two. That's my cardio for today. | sport row|roning|romask 35
+da 12:30 | Badminton med en makker her til formiddag, sådan cirka tre kvarter. Smid det i loggen. | sport badminton 40-50
+22:15 | Back from bouldering. Clock me for an hour and a quarter at the climbing gym. | sport boulder|climb|klatr 75
+da 08:55 | Min morgentur til fods blev til fyrre minutters rask gang. Gem den som en gåtur, jeg løb ikke. | sport walk|gang|gå 40
+19:15 | The game clock says I played 28 minutes of basketball. Use that, not the length of the game. | sport basket 28
+da 17:30 | Nåede kun den korte spinningtime efter arbejde, den på tre kvarter. Skriv mig på for den. | sport spin|cycl|cykl 45
+15:45 | Can you log my tennis hit? >> Fifty minutes. We just rallied, no match. | sport tennis 50
+09:40 | Did half an hour at boxercise this morning. Stick it under boxing for me. | sport box|boks 30
+da 21:30 | Firs minutter i alt til volleyball her til aften, med pauserne trukket fra. | sport volley 80
+18:10 | Did a brick session: 45 minutes cycling straight into a 15-minute run. Track the two bits separately. | sport cycl|bik|cykl 45; sport run|løb 15
+da 16:05 | Hvis jeg løber efter aftensmad, kan jeg så bare fortælle dig tiden bagefter? Jeg har ikke været afsted endnu. | none; says .
+11:50 | Yesterday I skated for twenty minutes at lunch. Meant to tell you then, so don't put it on today. | sport skat|skøjt 20 -1
+da 20:15 | Hvor mange minutter er der egentlig sat af til sådan en almindelig brydetræning i min ugeplan? | none; says 90
+
+# train live Pull sets
+13:05 open | First barbell row's in the bag, sixty kilos for eight. | set row 60x8 *1
+da 16:40 open | Så er alle tre sæt lat pulldown i hus. Jeg fulgte dagens plan på både kilo og gentagelser. | set pulldown 55x10 *3
+18:25 open | Two sets of hammer curls down, twelve reps each with the fourteens. Haven't done the third. | set curl 14x12 *2
+12:15 open | Rows went eight then six at 62.5 kilos. My grip went on the second set. | set row 62.5x8 *1; set row 62.5x6 *1
+da 19:10 open | Hammercurl, ti med seksten kilo, nej vent, det var fjorten kilo. Ti reps var rigtigt. | set curl 14x10 *1
+10:50 open | Got eleven on that lat pulldown. >> Fifty kilos on the stack for that one. | set pulldown 50x11 *1
+17:05 open | Count my warm-up too: barbell rows, ten at 40 kilos to warm up and eight at 60 for the working set. | set row 40x10 *1; set row 60x8 *1
+da 14:35 open | Ét sæt hammercurl med en tolver i hver hånd, femten gentagelser på hver arm. Skriv vægten per hånd. | set curl 12x15 *1
+20:05 open | Just supersetted ten barbell rows at 50 kilos with twelve hammer curls at 10 kilos. One round so far. | set row 50x10 *1; set curl 10x12 *1
+11:25 open | Before I load the bar, what's the row weight on my sheet today? | none; says 60
+da 15:10 open | Jeg står med håndvægtene nu. Hvor mange gentagelser er der meningen jeg skal tage per sæt i hammercurl? | none; says 12
+18:55 open | Nearly had rep nine on the row but it didn't come up. Give me the eight clean ones at 65 kilos. | set row 65x8 *1
+12:45 open | Lat pulldown, six at 60 kilos. Took a breather, dropped to 45 and got thirteen. Log both sets. | set pulldown 60x6 *1; set pulldown 45x13 *1
+da 09:35 open | I stangroning tog jeg ni reps med femten kilo på hver side af en tyvekilosstang. Notér lige sættet. | set row 50x9 *1
+21:10 open | Bench was free so I snuck in one set on Pull day. Seventy kilos for five, keep it in this workout. | set bench 70x5 *1
+
+# train finished lifting
+08:15 | Catching up on Tuesday: I benched 80 kilos for three sets of six before work. | set bench 80x6 *3 -2
+da 19:25 | Er kommet hjem fra centeret. Mine squat i dag blev fem på 90 kilo og derefter to treere på 100. Gem dem sådan. | set squat 90x5 *1; set squat 100x3 *2
+07:55 | Yesterday wasn't all wrestling. I got four sets of five overhead presses in that morning at 35 kilos. Add the presses. | set overhead 35x5 *4 -1
+da 14:20 | Fandt lige min krusedulle fra tirsdag: triceps pushdown, 25 kilo, to gange femten. Den skal ind under tirsdag. | set pushdown 25x15 *2 -2
+21:45 | Yesterday's leg press was 120 kilos for ten, just the one set. I'm reading it off the machine photo now. | set press 120x10 *1 -1
+da 10:40 | Inden morgenmaden nåede jeg tre sæt rumænsk dødløft med 70 kilo, otte løft hver gang. Det var hele passet. | set deadlift 70x8 *3
+16:55 | Quick garage workout done: benched 50 kilos for twelve and barbell-rowed the same weight for ten. One set apiece. | set bench 50x12 *1; set row 50x10 *1
+da 12:05 | Få lige mine to sæt lat pulldown fra i går med, 50 kilo. >> Ni i hvert sæt, ja. | set pulldown 50x9 *2 -1
+18:35 | Tuesday I was aiming for five sets of squats at 85 kilos but called it after three. Five reps in each set I actually did. | set squat 85x5 *3 -2
+da 22:05 | Min seddel fra tidligere i dag siger fem gange fem i stangroning på 55 kilo. Kan du taste det ind så jeg kan smide sedlen ud? | set row 55x5 *5
+15:30 | Say I benched 85 for one next time. How many kilos above my planned bench weight would that be? | none; says 5
+da 11:10 | De 80 kilo jeg ser ud for bænkpres om tirsdagen, er det fra planen eller har jeg faktisk logget et sæt? | none; says .
+
+# train getting started
+06:45 | At the gym, ready to go. Start Pull for me now. | start Pull
+da 17:15 | Så er skoene bundet. Sæt dagens planlagte pas i gang, så jeg kan sige mine sæt undervejs. | start Pull
+12:10 | I know it's Pull day. Start Push instead, just for this session; leave the weekly plan alone. | start Push
+da 19:50 | Jeg har allerede varmet op og vil begynde på ben nu. Åbn Legs som mit aktive pas. | start Legs
+08:30 | If I hit start on today's workout, which one comes up? Just checking before I head out. | none; says Pull
+da 16:15 | Jeg overvejer at gå i gang med Pull nu, men jeg skal måske lige dele stativ med en anden. Spørg mig lige inden du starter det. | none; asks; btn
+
+# train plan changes
+09:05 | Can't lift today. Slide today's Pull to tomorrow and keep the rest of my week as is. | move thu fri
+da 20:40 | Jeg er væk hele lørdagen. Spring ben over den her uge i stedet for at finde en ny dag. | skip sat
+11:35 | Give me Sunday for Legs instead of Saturday. Same workout, just a day later this week. | move sat sun
+da 14:50 | Hvis jeg nu ville rykke Pull til i morgen, kunne jeg så stadig have ben lørdag? Jeg spørger bare. | none; says .
+18:20 | Sunday's my only free slot for Pull. Move it there from today; Saturday Legs is fine where it is. | move thu sun
+da 10:25 | To ting i planen: tag Pull i morgen i stedet for i dag, og streg lørdagens benpas helt. | move thu fri; skip sat
+15:55 | Move my Saturday workout to a different day this week. >> Friday works, put it there. | move sat fri
+da 07:20 | Hvilken ugedag står ben på lige nu? Jeg gider ikke slæbe løfteskoene med i dag hvis det er Pull. | none; says lørdag
+21:20 | Too late for me to train tonight. Mark Thursday's Pull skipped, don't roll it forward. | skip thu
+da 13:40 | Ben i weekenden passer skidt. Vil du lige spørge hvilken dag der duer, før du flytter noget? | none; asks; btn
+10:55 | Shift both lifts I still have this week one day later: Thursday to Friday, Saturday to Sunday. | move thu fri; move sat sun
+da 22:30 | Troede jeg måtte aflyse lørdag, men jeg kan godt alligevel. Lad bare benpasset stå hvor det står. | none

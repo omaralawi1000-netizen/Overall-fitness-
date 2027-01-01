@@ -1,0 +1,47 @@
+
+── dk-arla-cup (label) · brave 1316 ms · first words 4.9 s · whole 6.5 s · $0.0351 · searches 1, reads 0, rounds 1 (how much protein is in one Arla Protein yoghurt cup (the 200 g one)) · web numbers 6 in passages, 0 not ()
+Q: Look up how much protein is in one Arla Protein yoghurt cup (the 200 g one).
+ANSWER: A 200 g Arla Protein cup has about 20 g of protein, according to [1] and the Arla Pro product page [2]. The numbers vary a little by flavour. The natural one is listed at 22 g per 200 g pot [3]. [1] gives 124 kcal for the cup. The Arla Pro page lists 10.1 g protein and 69.7 kcal per 100 g for the strawberry one. Check the label on your tub for the exact figure. Want me to log one as 20 g protein?
+
+── dk-kvarg (label) · brave 1063 ms · first words 2.3 s · whole 4.0 s · $0.0176 · searches 1, reads 0, rounds 1 (hvor meget protein der er i Lindahls Kvarg naturel) · web numbers 7 in passages, 0 not ()
+Q: Slå op hvor meget protein der er i Lindahls Kvarg naturel.
+ANSWER: Lindahls Kvarg naturel (0,2 % fedt) har ca. 11–12 g protein pr. 100 g. Onfos opgiver 12 g pr. 100 g og 64 kcal [1], mens KliMATkassen opgiver 11 g og 60 kcal [3]. Forskellen skyldes nok små variationer mellem producenter, så tjek bægeret. En portion på 250 g giver altså ca. 28–30 g protein. Carb Manager siger 30 g pr. 250 g [2]. Du mangler 49 g protein i dag, så en bæger kvarg dækker over halvdelen.
+
+── dk-rema-chicken (label) · brave 674 ms · first words 2.0 s · whole 3.5 s · $0.0143 · searches 1, reads 0, rounds 1 (hvor mange kalorier er der i kyllingebrystfilet fra Rema 1000 pr. 100 g) · web numbers 8 in passages, 0 not ()
+Q: Søg: hvor mange kalorier er der i kyllingebrystfilet fra Rema 1000 pr. 100 g?
+ANSWER: Kilderne er ikke helt enige, men det ligger omkring 100–108 kcal pr. 100 g rå kyllingebrystfilet fra Rema 1000. fatsecret siger 105 kcal og 23 g protein [1]. Open Food Facts siger 99 kcal og 18 g protein [2]. MyFitnessPal siger 108 kcal og 21 g protein for en version tilsat 9 % vand [3]. Tjek pakken for det helt præcise tal. Ellers er 105 kcal og ca. 21 g protein et fint bud.
+
+── event-dm-wrestling (event) · brave 682 ms, 649 ms · first words – · whole 5.3 s · $0.0199 · searches 2, reads 0, rounds 2 (hvornår DM i brydning for seniorer er næste gang | DM Weekend 2026 brydning senior) · web numbers 0 in passages, 0 not ()
+Q: Søg hvornår DM i brydning for seniorer er næste gang.
+ANSWER: 400: {"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.0.thinking: each thinking block must contain thinking"},"request_id":"req_011ChyqSZjJYTg3wfA59TD8L"}
+
+── mixed-pudding (mixed) · brave 628 ms, 484 ms · first words – · whole 5.1 s · $0.0206 · searches 2, reads 0, rounds 2 (Arla Protein pudding protein | Arla Protein pudding protein) · web numbers 0 in passages, 0 not ()
+Q: I had two Arla Protein puddings today. Look up their protein and tell me if I am on track for my target.
+ANSWER: 400: {"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.0.thinking: each thinking block must contain thinking"},"request_id":"req_011ChyqSwkNvafMF4cYozQAx"}
+
+── research-creatine-sleep (research) · brave 732 ms · first words 1.8 s · whole 3.7 s · $0.0176 · searches 1, reads 0, rounds 1 (latest research on creatine and sleep loss) · web numbers 4 in passages, 0 not ()
+Q: What's the latest research on creatine and sleep loss?
+ANSWER: Early results are promising but thin. A May 2026 review found only five good trials, and all showed modest gains in thinking during sleep loss, mostly after longer stretches awake [1]. A 2026 trial of 29 adults gave a single 0.2 g/kg dose during 21 hours awake. It reduced the drop in logic, number tasks and reaction time, by up to 12% [3]. Confidence is limited: the trials were small and used different doses. That one-off dose was an experiment, not advice, and creatine doesn't replace sleep [2]. For you, with split shifts, the usual 3–5 g a day is the sensible way to take it. Do you sleep badly often, or was this just curiosity?
+
+── research-creatine-sleep [big] (research) · brave 624 ms · first words 8.9 s · whole 10.8 s · $0.0836 · searches 1, reads 0, rounds 1 (latest research on creatine and sleep loss) · web numbers 3 in passages, 0 not ()
+Q: What's the latest research on creatine and sleep loss?
+ANSWER: Promising, but there isn't much of it yet. Two systematic reviews from 2026 each found only five small trials. All of them showed modest gains in thinking and focus during sleep loss, with the clearest effect after longer stretches awake. But the samples were small and the doses varied [1][2]. In a 2026 trial, one dose of 0.2 g per kg of body weight cut the drop in performance by up to 12% over 21 hours awake [3]. Those were large one-off doses, and no one has tested them on split shifts. For you, the usual 3–5 g a day is fine. Expect a little water weight on the scale during your cut. Getting enough sleep still matters most.
+
+── vague-arla-drink (needs-more) · brave 1024 ms · first words 2.2 s · whole 3.3 s · $0.0146 · searches 1, reads 0, rounds 1 (protein in newer Arla high-protein drink tall bottle) · web numbers 3 in passages, 0 not ()
+Q: Look up the protein in that newer Arla high-protein drink, the one in the tall bottle.
+ANSWER: Arla Protein Water has 12 g of whey protein and 50 kcal per 500 ml bottle, with no sugar [1][2]. Both flavours, Lemon Lime and Peach Raspberry, have the same numbers [1]. I'm assuming this is the drink you mean, since the sources describe it as a new launch. 12 g is only about 6% of your 215 g target, so treat it as a small top-up. Want me to log one?
+
+── disagree-protein-kg (needs-more) · brave 980 ms · first words 2.4 s · whole 4.5 s · $0.0150 · searches 1, reads 0, rounds 1 (forskning 1,6 g protein pr. kg nok til at bygge muskler) · web numbers 2 in passages, 2 not (120, 2.1)
+Q: Søg hvad forskningen siger: er 1,6 g protein pr. kg nok til at bygge muskler for mig?
+ANSWER: Ja, for de fleste er 1,6 g/kg nok. Metaanalysen af Morton et al. fandt ingen tydelig ekstra muskelvækst over ca. 1,6 g/kg om dagen [1][2]. Med 74,8 kg svarer det til ca. 120 g. Dit mål er 160 g, altså omkring 2,1 g/kg, og det ligger i den sikre ende af 1,6–2,2. Dine 159 g i snit er rigeligt. Ekstra protein skader ikke, men giver næppe mere muskelvækst. Når du bulker, tæller samlet kalorieindtag og søvn mere.
+
+── m-snickers (label) · brave 1019 ms, 607 ms, 662 ms · first words – · whole 11.0 s · $0.1027 · searches 3, reads 0, rounds 6 (Snickers Hi Protein bar calories nutrition per bar | Snickers Hi Protein bar 57 g Europe kcal per bar | Snickers Hi Protein bar 55 g original kcal) · web numbers 0 in passages, 0 not ()
+Q: How many calories are in a Snickers Hi Protein bar?
+ANSWER: reply not JSON: 
+
+── m-skyr (label) · brave 1044 ms, 664 ms, 629 ms · first words 14.9 s · whole 14.9 s · $0.0956 · searches 3, reads 0, rounds 6 (Arla Skyr naturel protein pr. 100 g | Arla Skyr naturel næringsindhold | Arla Protein skyr naturel 0,2% protein pr. 100 g) · web numbers 5 in passages, 0 not ()
+Q: Hvor meget protein er der i Arla Skyr naturel pr. 100 g?
+ANSWER: Det afhænger af varianten. Arla Cheasy Skyr naturel 0,2% har 10 g protein pr. 100 g (61 kcal) [1]. Arla Kløver Skyr naturel 0,2%, som er laktosefri, har 11 g pr. 100 g (65 kcal) [2]. Står der Arla Skyr naturel på din pakke, så tjek tallet på bagsiden. Jeg kunne ikke se, hvilken variant du har.
+
+SUMMARY {"firstWordsMedianMs":2157,"labelWholeMedianMs":5083,"braveMedianMs":682,"costMedian":0.0175916,"costMax":0.0350915,"labelsOnePass":3,"labels":5,"modelStartedFirstWordsMedianMs":14883,"modelStartedSearched":2,"webNumbersUnsupported":["disagree-protein-kg:120","disagree-protein-kg:2.1"]}
+spent $0.4365 of $0.6 (stopped at the cap: INCONCLUSIVE)

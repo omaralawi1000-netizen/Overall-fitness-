@@ -31,17 +31,6 @@ const r10 = (n: number) => Math.round(n / 10) * 10;
 const KCAL_PER_KG_WEEK = 7700 / 7;
 /** below this the Coach never proposes an intake (the safety rule's floor for an adult who trains) */
 export const KCAL_FLOOR = 1500;
-const LOWER_BODY = /squat|deadlift|leg press|hip thrust|lunge/i;
-
-/** the smallest sensible jump: 5 kg on a heavy squat or deadlift, else 2.5 kg */
-export function nextStep(exercise: string, kg: number): number { return LOWER_BODY.test(exercise) && kg >= 100 ? 5 : 2.5; }
-
-/** reps to aim for after the jump, from the same one-rep-max formula the lift status uses (Epley), never above the old reps */
-export function nextReps(kg: number, reps: number, step: number): number {
-  const e1rm = kg * (1 + reps / 30);
-  return Math.max(1, Math.min(reps, Math.floor((e1rm / (kg + step) - 1) * 30)));
-}
-
 /** a lift is stuck (training-facts `isStuck`), unless it is going down: that is a different conversation */
 const stuck = (l: LiftFact): boolean => !l.otherSetGain && l.status !== 'down' && isStuck(l.best.at(-1)!.reps, l.sameInARow);
 
@@ -51,10 +40,9 @@ function stalledLifts(s: FactSheet): Finding | undefined {
   const numbers: number[] = [];
   const parts = lifts.map((l) => {
     const { kg, reps } = l.best.at(-1)!;
-    const step = nextStep(l.exercise, kg);
-    const r = nextReps(kg, reps, step);
-    numbers.push(kg, reps, l.sameInARow, kg + step, r);
-    return `${l.exercise} ${kg} kg × ${reps} for ${l.sameInARow} sessions in a row, next ${kg + step} kg × ${r}`;
+    numbers.push(kg, reps, l.sameInARow);
+    if (l.next) numbers.push(l.next.kg, l.next.reps);
+    return `${l.exercise} ${kg} kg × ${reps} for ${l.sameInARow} sessions in a row${l.next ? `, next ${l.next.kg} kg × ${l.next.reps}` : ''}`;
   });
   // a current health note may touch one of these lifts: the app cannot tell which, so it says so and the model weighs it
   const hurt = s.memory.some((m) => m.topic === 'health');
@@ -69,7 +57,7 @@ function stalledLifts(s: FactSheet): Finding | undefined {
   const gained = gains.length ? ` Before ${gains.length > 1 ? 'they' : 'it'} stuck, ${gains.length > 1 ? 'they' : 'it'} went up: ${gains.join('; ')}. That is real progress.` : '';
   return {
     id: 'stalled-lifts',
-    text: `${lead}: ${parts.join('; ')}.${gained} The next weight is the next step: after a jump the reps drop first, then build back. A stuck lift is not a failure.${hurt ? ' A health note is current in MEMORY: never add weight to a lift it touches.' : ''}`,
+    text: `${lead}: ${parts.join('; ')}.${gained} The next weight and reps are what the workout itself will ask for: after a jump up the reps drop first, then build back. A stuck lift is not a failure.${hurt ? ' A health note is current in MEMORY: never add weight to a lift it touches.' : ''}`,
     when: 'asked about progress, a stuck lift, quitting, a plan or next session, or in a check-in or notice',
     numbers,
   };
@@ -197,7 +185,7 @@ export function computeFindings(sheet: FactSheet, o: { lowFoodAvg?: number }): F
 
 export function renderFindings(fs: Finding[]): string[] {
   if (!fs.length) return [];
-  return ['FINDINGS (worked out by the app, most important first; each ends in a next step you can say as it is; use the ones that fit the question, never recite them all):', ...fs.map((f) => `- [${f.id}] ${f.text} (applies: ${f.when})`)];
+  return ['FINDINGS (worked out by the app, most important first; each ends in a next step you can say as it is; use the ones that fit the question, never recite them all. A next weight stands in their next workout by itself: "ok do that" needs no change and no goal):', ...fs.map((f) => `- [${f.id}] ${f.text} (applies: ${f.when})`)];
 }
 
 // ── the plan as a reference: which days are taken, and which free days sit next to a session ──
@@ -211,7 +199,7 @@ export interface DayLoad { onDay: string[]; dayBefore: string[]; dayAfter: strin
 function loadOn(s: FactSheet, day: string): string[] {
   const p = s.training.plan;
   if (p.note) return []; // a rotation plan has no fixed week
-  const sport = (Object.entries(p.sportDays).find(([name]) => DAYS.indexOf(name) === weekdayOf(day))?.[1] ?? []).filter((t) => !EASY.has(t));
+  const sport = (p.sportOn?.[day] ?? Object.entries(p.sportDays).find(([name]) => DAYS.indexOf(name) === weekdayOf(day))?.[1] ?? []).filter((t) => !EASY.has(t));
   const gap = diffDays(day, s.now.day);
   let lifts: string[];
   if (gap === 0) lifts = p.today ? [p.today] : [];

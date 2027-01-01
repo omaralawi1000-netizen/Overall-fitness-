@@ -14,6 +14,13 @@ NUTRIENTS = [
     ('fibre', [168], 1), ('sugar', [245], 1), ('satFat', [248], 1), ('sodium', [201], 0),
 ]
 
+# DTU's own English names with a word left in another language
+WORDS = [('konventional', 'conventional'), ('italien type', 'Italian type'), (', med milk', ', with milk'), ('BITTER,', 'Bitter,')]
+
+def english(name):
+    for bad, good in WORDS: name = name.replace(bad, good)
+    return name
+
 def main(path):
     wb = openpyxl.load_workbook(path, read_only=True)
     rows = wb['Data_Table'].iter_rows(values_only=True)
@@ -32,7 +39,7 @@ def main(path):
             v = next((r[col[p]] for p in pids if p in col and isinstance(r[col[p]], (int, float))), None)
             vals.append(None if v is None else (round(v) if dec == 0 else round(v, dec)))
         if vals[0] is None: continue  # no energy value: not useful for logging
-        out.append([fid, da.strip(), (en or '').strip(), groups.get(fid, ('', ''))[0]] + vals)
+        out.append([fid, da.strip(), english((en or '').strip()), groups.get(fid, ('', ''))[0]] + vals)
     out.sort(key=lambda x: x[0])
     meta = {'v': 1, 'built': datetime.date.today().isoformat(), 'source': 'The Danish Food Composition Database, version 6.1, DTU Food (CC BY 4.0), https://doi.org/10.11583/DTU.32312844',
             'columns': ['id', 'nameDa', 'nameEn', 'groupDa'] + [k for k, _, _ in NUTRIENTS], 'rows': out}

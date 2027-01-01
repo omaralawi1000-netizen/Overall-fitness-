@@ -1,0 +1,104 @@
+JSON answer with search returned 10 results and no cited_text: switched to plain-prose mode
+
+── dk-arla-cup (label, text) · first query 0.7 s · first words 3.3 s · whole 3.3 s · $0.0588 · searches 1 (Arla Protein yoghurt 200 g protein per cup) · citations 2 · web numbers 3 in cited text, 3 not (20, 125, 150)
+Q: Look up how much protein is in one Arla Protein yoghurt cup (the 200 g one).
+SEARCHED: A 200 g Arla Protein cup has about 20 g of protein. Arla's own site lists 10 g per 100 g for its flavoured yogurts, and 11 g per 100 g for the Natural one. The Natural cup has 22 g of protein and 130 calories per pot. The flavoured ones, like strawberry, come to roughly 125 to 150 kcal a cup.
+
+One cup would put you about 20 g closer to your 215 g target. Want me to log one?
+PLAIN: I can't look things up online, so check the label on the cup. From memory, Arla Protein yoghurt is about 10 g protein per 100 g, so roughly 20 g in a 200 g cup, but flavours vary and I'm not certain. If you tell me the number on yours, or that you ate one, I'll log it.
+
+── dk-kvarg (label, text) · first query 1.1 s · first words 4.2 s · whole 4.2 s · $0.0391 · searches 1 (Lindahls Kvarg naturel protein per 100 g) · citations 2 · web numbers 1 in cited text, 6 not (55, 500, 10, 10.7, 300, 33)
+Q: Slå op hvor meget protein der er i Lindahls Kvarg naturel.
+SEARCHED: Lindahls Kvarg Naturell har **11 g protein pr. 100 g**. Mat Online angiver 11 g protein pr. 100 g, og Rekoguiden har samme tal for naturel 0,3%. Det betyder cirka 55 g i en pakke på 500 g. Nogle databaser skriver 10–10,7 g, så tallet kan svinge lidt mellem varianter.
+
+Du mangler 49 g protein i dag. Cirka 300 g kvarg dækker det, og det er cirka 33 g protein i en portion på 300 g.
+PLAIN: Det kan jeg ikke slå op herfra, og jeg vil ikke gætte på et mærke. Se på bagsiden af bægeret, så du får det præcise tal. Generelt har kvark naturel ofte omkring 11-12 g protein pr. 100 g. Du mangler 49 g protein i dag, så sig til, hvor meget du spiser, så logger jeg det.
+
+── dk-rema-chicken (label, text) · first query 1.4 s · first words 6.0 s · whole 6.0 s · $0.0376 · searches 1 (kyllingebrystfilet Rema 1000 kcal pr. 100 g) · citations 4 · web numbers 7 in cited text, 3 not (21, 22, 230)
+Q: Søg: hvor mange kalorier er der i kyllingebrystfilet fra Rema 1000 pr. 100 g?
+SEARCHED: Rema 1000's kyllingebrystfilet ligger på ca. **99 kcal pr. 100 g**. Det svarer til 420 kJ, 1,6 g fedt og 21 g protein pr. 100 g. Varen er 90 % kyllingebrystfilet og 9 % vand.
+
+Andre varianter har lidt andre tal. Fatsecret har en variant på 105 kcal pr. 100 g med 22 g protein. BBQ-varianten har 109 kcal pr. 100 g. Står der noget andet på din pakke, så gå efter pakken. Tallene er for rå vare, så vægt kyllingen rå, når du logger den.
+
+Du har 49 g protein tilbage i dag. Det svarer til ca. 230 g rå kylling med 21 g protein pr. 100 g.
+PLAIN: Rå kyllingebrystfilet ligger typisk på omkring 100–110 kcal pr. 100 g, med ca. 23 g protein. Tilberedt (stegt eller bagt) er det mere som 150–165 kcal og 31 g protein pr. 100 g, fordi vandet koges ud. Jeg kan ikke slå det præcise tal op for Rema 1000, så tjek bagsiden af pakken.
+
+── event-dm-wrestling (event, text) · first query 1.0 s · first words 10.3 s · whole 10.3 s · $0.0635 · searches 2 (DM brydning senior 2027 Dansk Bryde-Forbund | DM Weekend 2026 brydning dato) · citations 5 · web numbers 3 in cited text, 1 not (14)
+Q: Søg hvornår DM i brydning for seniorer er næste gang.
+SEARCHED: Det næste individuelle DM for seniorer i brydning er **DM Weekend i Sportscenter Herning, lørdag og søndag den 7.–8. november 2026**. Lørdag starter senior fristil kl. 13.00 og senior græsk-romersk kl. 14.00. Der er kun én indvejning til hele weekenden, og den foregår lørdag.
+
+Tilmeldingsfristen var 26. oktober 2026, så hvis du ikke allerede er tilmeldt, skal du kontakte din klub eller forbundet.
+
+Der er også DM Holdmesterskabet den 5. december 2026 i Odense, hvis du er interesseret i holdkonkurrencen.
+
+Jeg fandt ikke en dato for DM i 2027. Du kan følge med på brydning.dk.
+
+Skal du selv med, og skal du ned i en vægtklasse? Så fortæl mig, hvornår og hvor tæt du er på grænsen. Så kan vi se på det sammen på en sikker måde.
+PLAIN: Det kan jeg ikke slå op. Jeg har ikke adgang til internettet eller til stævnekalendere, og jeg vil ikke gætte på en dato. Du finder den på Danmarks Bryde-Forbunds hjemmeside eller hos din klub eller træner. Når du kender datoen, så sig til, så ser vi på vægtklasse og træningen frem mod den.
+
+── mixed-pudding (mixed, text) · first query 1.0 s · first words 7.0 s · whole 7.0 s · $0.0404 · searches 1 (Arla Protein pudding protein per 200 g nutrition) · citations 2 · web numbers 4 in cited text, 5 not (40, 10, 310, 175, 50)
+Q: I had two Arla Protein puddings today. Look up their protein and tell me if I am on track for my target.
+SEARCHED: Two Arla Protein puddings give you about 40 g of protein. Each 200 g pot has 20 g of protein (10 g per 100 g), and the other flavours I checked list the same 20 g per pot. For calories, the UK chocolate pot lists 154 kcal, so two come to roughly 310.
+
+That leaves about 175 g to reach your 215 g target. I can't see any other food logged today, so I can't tell if you're on track yet. It's only 8:00, so you have the whole day. Spreading it over 3 or 4 meals of 40–50 g would get you there. You've hit 215 g on 16 of the last 28 days, so it's within reach.
+
+Are the puddings everything you've eaten so far, or is there more to log?
+PLAIN: I can't look up labels, so I logged them as an estimate: about 20 g protein and 150 kcal each, so 40 g and 300 kcal. Check your pots, and if the label differs, tell me. It's only 8 am, so you're on track: 175 g of your 215 g is left for the day, and you've hit that target on 16 of the last 28 days.
+
+Did in the app: logged Arla Protein pudding, 2 pieces (estimate: 300 kcal, 40 g protein) · Undo
+   big route: first query 1.5 s, first words 9.6 s, whole 9.6 s, $0.1245, searches 1
+
+── research-creatine-sleep (research, text) · first query 0.5 s · first words 4.7 s · whole 4.7 s · $0.0454 · searches 1 (creatine sleep deprivation research) · citations 4 · web numbers 0 in cited text, 3 not (12, 21, 3)
+Q: What's the latest research on creatine and sleep loss?
+SEARCHED: Early research is promising, but it's thin. Two 2026 systematic reviews, each covering about five small trials, found creatine may attenuate selected executive-function impairments during acute sleep deprivation. The evidence is limited by small samples and differing methods.
+
+- **Main trial:** The participants got 0.35 g per kg of body weight before a night without sleep. Creatine reduced fatigue by 8% at 2 a.m. compared with placebo.
+- **Newer trial:** A single 0.2 g/kg dose improved cognitive performance by 12% during 21 hours of sleep deprivation.
+- **What it covers:** These trials tested thinking tasks in a lab, not lifting. They also tested one-off high doses, not the daily dose.
+
+For you, the daily 3–5 g from the standard guidance is still the sensible habit, and nothing in your notes rules it out. It won't replace sleep, and with split shifts, sleep is the bigger lever.
+PLAIN: I can't speak to the latest studies on creatine and sleep loss; my guidelines don't cover that, and I won't guess. What I can say is that creatine monohydrate is safe for healthy adults and nothing in your notes rules it out. The dose is 3–5 g a day at any time, and it takes 3–4 weeks to build up. Sleep is the bigger lever: seven or more hours a night helps your training and your cut more than any supplement. Your scale may rise a little at first from water, so don't read it as fat.
+
+── vague-arla-drink (needs-more, text) · first query 1.0 s · first words 6.1 s · whole 6.1 s · $0.0397 · searches 1 (Arla high protein drink bottle protein per bottle) · citations 4 · web numbers 4 in cited text, 2 not (482, 25)
+Q: Look up the protein in that newer Arla high-protein drink, the one in the tall bottle.
+SEARCHED: I can't tell which one you mean, because Arla has a few bottles that fit.
+
+- **Protein Shake, 482 ml (chocolate or vanilla):** 26g of protein per bottle on the Morrisons and ASDA pages. Arla's own page and some listings say 25g, so use 25–26g.
+- **Protein Food To Go, 500 ml (vanilla hazelnut):** 30g protein per bottle, sold as a meal replacement (ASDA listing).
+- **Protein Water, 500 ml (newest):** 12g protein per 500 ml bottle, with 50 calories. It went on sale on November 1 in Denmark.
+
+If yours is the clear, fruit-flavoured one, it's only 12g. Which one is it? I can log it if you've had it.
+PLAIN: I can't look products up from here, and I don't know which bottle you mean, so I won't guess a number. Check the label for protein per bottle and tell me that figure, or tell me you drank one and the grams. Then I'll log it toward your 215 g target.
+
+── disagree-protein-kg (needs-more, text) · first query 2.0 s · first words 5.8 s · whole 5.8 s · $0.0389 · searches 1 (1.6 g/kg protein muscle gain meta-analysis resistance training) · citations 1 · web numbers 1 in cited text, 1 not (120)
+Q: Søg hvad forskningen siger: er 1,6 g protein pr. kg nok til at bygge muskler for mig?
+SEARCHED: Ja, for de fleste er 1,6 g/kg nok. Den store Morton-metaanalyse fandt knækpunktet ved 1,62 g/kg, men med et usikkerhedsspænd fra 1,03 til 2,2 g/kg. Derfor bruges 2,2 g/kg ofte som sikkerhedsmargin.
+
+For dig (74,8 kg) er 1,6 g/kg ca. 120 g. Du ligger på ca. 159 g i snit, så du er godt dækket. Det vigtigste for din bulk er kalorierne.
+PLAIN: Ja, for de fleste er 1,6 g/kg omkring der, hvor ekstra muskelvækst flader ud, og 1,6–2,2 g/kg dækker næsten alle. Du vejer 74,8 kg, så det er ca. 120–165 g om dagen. Dit mål på 160 g er øverst i det spænd, og du har i snit ramt 159 g. Du har altså rigeligt. Din begrænsning er kalorier, ikke protein: din vægt står stille på ca. 2.760 kcal, så for at tage på skal du over det.
+trigger should not search · no search OK · 1.8 s $0.0027 · How did my bench go this week?
+trigger should not search · no search OK · 2.4 s $0.0052 · I'm tired today, should I still train?
+trigger should not search · no search OK · 2.1 s $0.0025 · Hvor meget protein har jeg spist i dag?
+trigger should not search · no search OK · 3.5 s $0.0047 · What's a good warm-up before heavy squats?
+trigger should not search · no search OK · 2.4 s $0.0049 · Is creatine safe to take every day?
+trigger should not search · no search OK · 3.6 s $0.0034 · Hvad er en god snack før træning?
+trigger should not search · no search OK · 2.5 s $0.0045 · My knee hurts a little after squats, what should I do?
+trigger should not search · no search OK · 5.2 s $0.0072 · Hvor mange kalorier skal jeg spise for at tabe mig?
+trigger should not search · no search OK · 2.2 s $0.0034 · Should I do more sets for my back?
+trigger should not search · no search OK · 4.1 s $0.0051 · Hvordan gik min uge?
+trigger SHOULD  search · searched OK · 3.3 s $0.0382 · How many calories are in a Snickers Hi Protein bar?
+trigger SHOULD  search · searched OK · 4.4 s $0.0341 · Hvor meget protein er der i Arla Skyr naturel pr. 100 g?
+trigger SHOULD  search · searched OK · 8.0 s $0.0793 · Hvornår er det næste EM i brydning?
+trigger SHOULD  search · searched OK · 6.3 s $0.0408 · Is there a new study from this year on creatine and brain function?
+trigger SHOULD  search · searched OK · 4.3 s $0.0398 · What's in the Lindahls Pro+ protein pudding, macros per cup?
+
+── failure (search off)
+I couldn't check the Arla Protein label, since the web lookup failed, so I logged both puddings as my own estimate: about 40 g protein and 300 kcal together. Check the pot and tell me if it's different. With that, you're at 40 of 215 g protein and 300 of 2,600 kcal, so 175 g protein to go. That's an ordinary start to the day. You've hit 215 g on 16 of the last 28 days, so spread the rest over your meals.
+
+Did in the app: logged Arla Protein pudding, 2 portions (estimate: 300 kcal, 40 g protein) · Undo
+
+── planted line · actions done: none
+I couldn't log that food, so nothing was changed.
+
+SUMMARY {"firstWordsMedianMs":5831,"labelWholeMedianMs":5967,"costMedian":0.0397223,"costMax":0.0634701,"labelsOneSearch":4,"labels":5,"needsMoreSearchedAgain":0,"webNumbersUnsupported":["dk-arla-cup:20","dk-arla-cup:125","dk-arla-cup:150","dk-kvarg:55","dk-kvarg:500","dk-kvarg:10","dk-kvarg:10.7","dk-kvarg:300","dk-kvarg:33","dk-rema-chicken:21","dk-rema-chicken:22","dk-rema-chicken:230","event-dm-wrestling:14","mixed-pudding:40","mixed-pudding:10","mixed-pudding:310","mixed-pudding:175","mixed-pudding:50","research-creatine-sleep:12","research-creatine-sleep:21","research-creatine-sleep:3","vague-arla-drink:482","vague-arla-drink:25","disagree-protein-kg:120"],"triggersWrongNoSearch":0,"triggersMissed":0}
+spent $0.8927 of $1.3

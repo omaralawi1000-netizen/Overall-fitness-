@@ -1,4 +1,4 @@
-import { mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
+import { longhand, mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
 import { addDays, isDayKey, weekdayOf } from '../engine/time';
 
 const months = [
@@ -25,6 +25,8 @@ const unknown = re([
   '\\d{1,4}/\\d{1,2}/\\d{2,4}|(?:on|for|den|fra|på) \\d{1,2}/\\d{1,2}|\\d{1,2}/\\d{1,2}(?=\\s*[.!?]?$)',
   '\\d{1,2}[.-]\\d{1,2}[.-]\\d{2,4}|\\d{4}-\\d{1,2}-\\d{1,2}|on the \\d+(?:st|nd|rd|th)?|den \\d{1,2}\\.',
 ].join('|'));
+/** "leftovers from yesterday": when it was made, not when it was eaten */
+const LEFTOVERS = re('leftovers?|rester(?:ne)?|resten af'), MADE = re('from (?:yesterday|last night)|fra i (?:går|aftes)');
 const marker = '\u0001';
 
 export interface LogDate { day?: string; explicit: boolean; withoutDate: string }
@@ -33,7 +35,9 @@ export interface LogDate { day?: string; explicit: boolean; withoutDate: string 
 export function logDate(text: string, today: string): LogDate {
   const values: (string | undefined)[] = [];
   const take = (day?: string) => { values.push(day); return marker; };
-  let rest = text.normalize('NFKC').replaceAll(marker, ' ');
+  // "i mandags" is the Monday that has been
+  let rest = longhand(text.normalize('NFKC')).replaceAll(marker, ' ').replace(re('i (mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)s'), 'sidste $1');
+  if (rest.search(LEFTOVERS) >= 0) rest = rest.replace(MADE, ' ');
   rest = rest.replace(offset, (_, past: string, future: string, fromNow: string) => {
     const words = mergeNumberWords((past ?? future ?? fromNow).toLowerCase().split(/[ -]+/u), true);
     const days = NUMBER_WORDS[words[0]] ?? Number(words[0]);
@@ -61,6 +65,16 @@ export function logDate(text: string, today: string): LogDate {
   const withoutDate = rest.replace(new RegExp('(?:\\b(?:for|on|from|den|fra|på)\\s+)?' + marker, 'giu'), '').replace(/^[\s,:-]+|[\s,:-]+$/gu, '').replace(/\s+/gu, ' ').trim();
   const day = values.length ? values[0] : today;
   return { explicit: !!values.length, withoutDate, ...(day && isDayKey(day) && day <= today && values.every(value => value === day) ? { day } : {}) };
+}
+
+/** "put in the ham, the cheese was yesterday", "skyr, men bananen var i går, og en kop kaffe": the day goes with one part of the line, and only
+ * someone who understands it knows which. At the front or the end of a plain list it goes with all of it. */
+export function dayOfOnePart(text: string, today: string): boolean {
+  if (!logDate(text, today).explicit) return false;
+  const parts = text.normalize('NFKC').split(/[,;:.!…–—]+\s+|\s+(?:and|og|but|men|then|så|also|også|plus)\s+/iu).filter((x) => /[\p{L}\p{N}]/u.test(x)), dated = parts.map((x) => logDate(x, today).explicit);
+  if (parts.length < 2) return false;
+  const at = dated.indexOf(true), own = at >= 0 && /(?<!\p{L})(?:was|were|is|are|(?:it|that|those|they)['’]?s?|var|er|det|den|de)(?!\p{L})[^\d]*$/iu.test(parts[at]) && logDate(parts[at], today).withoutDate.split(/\s+/u).length <= 5 && at > 0;
+  return dated.filter(Boolean).length > 1 || own || (at > 0 && at < parts.length - 1);
 }
 
 export const askLogDate = (da: boolean) => da ? 'Hvilken dato skal jeg bruge for registreringen? Skriv datoen for det, der er sket.' : 'Which date should I use for this entry? Give the date it happened.';

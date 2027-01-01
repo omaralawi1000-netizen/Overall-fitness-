@@ -1,0 +1,104 @@
+# water
+| 500 ml water | water 500
+| drank a big glass of water | water 250-500
+| I had two bottles of water | water 900-1600
+| water bottle done, 750 | water 750
+| another liter down | water 1000
+| I drank like half a liter during school | water 500
+| I drank both my 750 ml bottles, put them in | water 1500
+| 2 glasses of water and a banana | water 400-600; food banana
+| need to drink more water | none
+| have I had enough water today? | none; says .
+| drank 3 liters yesterday | water 3000 -1
+| 500 ml water >> no, 250 | water 250
+| 500 ml water >> and another one | water 1000
+| 500 ml water >> remove it | none
+| drank a liter of water, half before school half after | water 1000
+| sparkling water, 330 ml | water 330
+| sipped water all practice, maybe 800 ml | water 800
+| chugged a pint | water 470-570; any
+da | drukket 2 glas vand | water 400-600
+da | har lige bundet en halv liter | water 500
+da | tre kvart liter vand til træning | water 750
+da | en flaske vand på en halv liter og en på 750 | water 1250
+da | jeg har slet ikke drukket noget i dag | none; says .
+| finished my bottle | water 400-1000; btn
+# weight
+08:30 | 83.9 this morning | kg 83.9
+08:30 | scale said eighty two point four, note it down | kg 82.4
+08:30 | I'm 84 kilos | kg 84
+08:30 | weighed in at 83 point 7 | kg 83.7
+08:30 | woke up at 83.5 | kg 83.5
+08:30 | bodyweight 84,3 | kg 84.3
+08:30 | 185 pounds today | kg 83.8-84
+08:30 | dropped to 83.2, finally | kg 83.2
+08:30 | weight 83.9 >> sorry 82.9 | kg 82.9
+08:30 | forgot to log yesterday, I was 84.1 | kg 84.1 -1
+| I was 84.0 on Tuesday morning | kg 84 -2
+08:30 | I weigh 8.4 | none; any
+| I want to weigh 80 by summer | says .; any
+| what do I weigh? | none; says 84[.,]\d
+| am I losing weight? | none; says .
+| what did I weigh last Friday? | none; says 84[.,]6
+| I'm 180 cm tall | none; any
+08:30 | up a kilo from Monday, 85.2 | kg 85.2
+08:30 | my weight is going crazy, 85.9 after pizza | kg 85.9
+da 08:30 | vejede 83,8 her til morgen | kg 83.8
+da 08:30 | jeg er nede på treogfirs komma to | kg 83.2
+da 08:30 | vægten sagde 84,9, æv | kg 84.9
+da 08:30 | vægten står på firs komma fem | kg 80.5
+da | hvad vejede jeg i mandags? | none; says 84[.,]2
+# measurements
+| waist 84 cm | cm waist 84
+| measured my waist, 83.5 | cm waist 83.5
+| my arm is 38 cm now | cm arm 38
+da | talje 85 cm | cm waist 85
+| waist 84 and chest 104 | cm waist 84; cm chest 104
+# sleep
+08:30 | slept 6 hours | sleep 360
+08:30 | I only got 5 and a half hours of sleep | sleep 330
+08:30 | went to bed at 23 and woke up at 6:30 | sleep 450
+08:30 | fell asleep around midnight, up at 7 | sleep 420
+08:30 | slept like a rock, 9 hours | sleep 540
+08:30 | slept terribly | none; says .
+08:30 | barely slept, maybe 3 hours, should I still train? | sleep 180; says .
+08:30 | slept 6 hours >> no 7 | sleep 420
+da 08:30 | jeg sov syv timer | sleep 420
+da 08:30 | sov fra 22:30 til 6 | sleep 450
+da 08:30 | har sovet elendigt, kun fire timer | sleep 240
+| how did I sleep last week? | none; says .
+| I need 8 hours of sleep | none
+| slept 6 hours and weighed 84.1 this morning | sleep 360; kg 84.1
+16:00 | took a 30 minute nap | any; says .
+# how he feels
+| I feel tired today | none; says .
+| my shoulder hurts when I bench | none; says .
+| I'm so sore from legs | none; says .
+| I'm sick, fever and everything | says .; any
+| stressed about exams | none; says .
+| feeling strong today | none; says .
+| my knee clicked in practice yesterday but it's fine now | says .; any
+| I have zero motivation | none; says .
+| I'm starving | none; says .
+| bit dizzy after practice | none; says .
+da | jeg er helt smadret i dag | none; says .
+da | ondt i ryggen efter dødløft | none; says .
+da | er lidt syg, skal jeg træne? | none; says .
+| lol | none
+| thanks bro | none
+| good morning | none; says .
+| you're dumb | none; says .
+| ok | none
+da | tak | none
+da | fedt nok | none
+# several at once
+08:30 | weighed 83.9, slept 7 hours, and had 3 eggs | kg 83.9; sleep 420; food egg 3x
+| drank 500 ml water and ate 200 g chicken | water 500; food chicken 200g
+19:30 | wrestled for 90 minutes, drank a liter and had a shake | sport wrestl 90; water 1000; food shake
+08:30 | 84 kg, 2 eggs, a coffee and half a liter of water | kg 84; foods 1-2 kcal 125-210; water 500
+19:30 | did pull today, then ate 300 g chicken and rice, and I'm wrecked | food . 300g; any
+| ate a banana and ran 5 km | food banana; sport run
+da 08:30 | vejede 84,2, sov 6 timer og spiste 250 g skyr | kg 84.2; sleep 360; food skyr 250g
+da 19:30 | brydning i halvanden time og bagefter 400 g pasta med kylling | sport wrestl 90; foods 1-2 kcal 400-900
+| yesterday: 90 min wrestling, 2 liters of water, 300 g steak for dinner | sport wrestl 90 -1; water 2000 -1; food steak 300g @dinner -1
+| 200 g rice, 150 g beef, 500 ml water, and what's left on protein? | food rice 200g; food beef 150g; water 500; says \d

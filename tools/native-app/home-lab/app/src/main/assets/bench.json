@@ -1,0 +1,163 @@
+[
+ {
+  "name": "base",
+  "put": []
+ },
+ {
+  "name": "P crisp",
+  "put": [
+   [
+    "ec4 crisp(vec2 uv, float sh) {",
+    "ec4 crisp(vec2 uv, float sh) { return textureLod(uScene, uv, 0.0); "
+   ]
+  ]
+ },
+ {
+  "name": "P detail",
+  "put": [
+   [
+    "\nfloat landK = covered ? 0.0 :",
+    "\nfloat landK = 0.0; if(false) landK ="
+   ]
+  ]
+ },
+ {
+  "name": "P num",
+  "put": [
+   [
+    "#else\nfloat nA = numL(sN, 0.0)",
+    "#else\nfloat nA = 0.0"
+   ]
+  ]
+ },
+ {
+  "name": "P weather",
+  "put": [
+   [
+    "col = weather(col, fc, iA, dA);",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "P mist",
+  "put": [
+   [
+    ".05, 2.0)), mist = band > 0.02",
+    ".05, 2.0)), mist = band > 20.0"
+   ]
+  ]
+ },
+ {
+  "name": "P grade",
+  "put": [
+   [
+    " } }\ncol = filmGrade(col, iA);",
+    " } }\n"
+   ]
+  ]
+ },
+ {
+  "name": "P ink",
+  "put": [
+   [
+    "uInkG.x + uInkG.y + uInkG.z > 0.0",
+    "false"
+   ]
+  ]
+ },
+ {
+  "name": "P gM",
+  "put": [
+   [
+    "textureLod(uAM, iA, max(lF, 0.0)).rgb",
+    "vec3(0.3)"
+   ]
+  ]
+ },
+ {
+  "name": "P all",
+  "put": [
+   [
+    "oom * uPZ.x) - uPZ.yz);\n#else\n",
+    "oom * uPZ.x) - uPZ.yz);\n#else\no = textureLod(uScene, fc/uRes, 0.0); return; "
+   ]
+  ]
+ },
+ {
+  "name": "S look",
+  "put": [
+   [
+    "2 lookP(vec2 uv, float push) {",
+    "2 lookP(vec2 uv, float push) { return uv; "
+   ]
+  ]
+ },
+ {
+  "name": "S clouds",
+  "put": [
+   [
+    ";\n}\nvec4 photoClouds(vec2 p) {",
+    ";\n}\nvec4 photoClouds(vec2 p) { return vec4(0.5); "
+   ]
+  ]
+ },
+ {
+  "name": "S sky",
+  "put": [
+   [
+    " d);\n}\nvec3 skyColor(vec2 p) {",
+    " d);\n}\nvec3 skyColor(vec2 p) { return vec3(0.5); "
+   ]
+  ]
+ },
+ {
+  "name": "S water",
+  "put": [
+   [
+    " (m.g > 0.001) col += water(p)",
+    " (m.g > 0.001) col += 0.3"
+   ]
+  ]
+ },
+ {
+  "name": "S solid",
+  "put": [
+   [
+    "\nvec3 solid(vec2 p, float d) {",
+    "\nvec3 solid(vec2 p, float d) { return plate0(p); "
+   ]
+  ]
+ },
+ {
+  "name": "S oldnoise",
+  "put": [
+   [
+    "x - i; f = f * f * (3.0 - 2.0 * f); vec4 c = texelFetch(uAX, (ivec2(i) & 255) + ivec2(0, 1), 0); vec2 m = mix(c.xz, c.yw, f.x); return mix(m.x, m.y",
+    "fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x)"
+   ]
+  ]
+ },
+ {
+  "name": "S lost",
+  "put": [
+   [
+    "#ifdef F_SKY\nif (uVe.x > 0.003",
+    "#ifdef F_SKY\nif (false"
+   ]
+  ]
+ },
+ {
+  "name": "half exact",
+  "put": [
+   [
+    "precision highp float",
+    "precision mediump float"
+   ]
+  ],
+  "vert": [
+   "#version 300 es\n",
+   "#version 300 es\nprecision mediump float;\n"
+  ]
+ }
+]

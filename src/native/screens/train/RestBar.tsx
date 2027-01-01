@@ -1,6 +1,6 @@
 // The bar at the bottom of the workout. Between sets it says what's next; a tick turns it into the rest: the blue fills
 // the bar and drains with the clock (the end time is stored, so a locked phone or a restart comes back to the right
-// second), the last three seconds each land with a pulse and a buzz, and at zero the whole bar turns blue: go. Then it
+// second), the last three seconds each land with a pulse, and at zero the whole bar turns blue: go. Then it
 // counts how far over you are until the next tick. Paused, it offers Resume. One bar throughout, its content changing.
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -10,6 +10,7 @@ import { restLeftMs } from '../../../engine/workout';
 import { Press } from '../../ui/Press';
 import { useNow } from './data';
 import { haptic } from '../../ui/haptics';
+import * as core from '../../modules/aven-core';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { clock, t, type Lang } from './words';
 
@@ -17,8 +18,9 @@ import { clock, t, type Lang } from './words';
 export const OVER_MS = 3 * 60_000;
 
 /** The rest's clock, shared by the bar and the focus view: the time left, the fill draining on the UI thread to the
- *  stored end time, the deep green while resting or just over, and a pulse with a buzz on each of the last three
- *  seconds and at zero. */
+ *  stored end time, the deep green while resting or just over, and a pulse on each of the last three seconds and
+ *  at zero. What is felt comes from the phone's own part, the same with Aven open or not: two short at ten seconds, three at
+ *  zero (modules/aven-core, Almost.kt and Ring.kt). */
 export function useRest(session: Session) {
   const now = useNow(200);
   const rest = session.rest;
@@ -46,8 +48,9 @@ export function useRest(session: Session) {
   useEffect(() => {
     if (sec === null || paused) { lastSec.current = sec; return; }
     if (sec !== lastSec.current) {
-      if (sec <= 3 && sec >= 1 && lastSec.current !== null && lastSec.current > sec) { haptic.select(); pulse.value = withSequence(withTiming(1.08, { duration: 90 }), withSpring(1, M.quick)); }
-      if (sec <= 0 && lastSec.current !== null && lastSec.current > 0) { haptic.success(); pulse.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, M.calm)); }
+      if (sec <= 3 && sec >= 1 && lastSec.current !== null && lastSec.current > sec) { pulse.value = withSequence(withTiming(1.08, { duration: 90 }), withSpring(1, M.quick)); }
+      // seen happening, not found over on coming back to Aven: the phone itself said it then
+      if (sec <= 0 && sec > -2 && lastSec.current !== null && lastSec.current > 0) { if (!core.available) haptic.success(); pulse.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, M.calm)); }
       lastSec.current = sec;
     }
   }, [sec, paused, pulse]);
@@ -55,8 +58,8 @@ export function useRest(session: Session) {
   return { rest, left, paused, resting, over, frac, goBg, pulse };
 }
 
-export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
-  session: Session; next: string | null; nextShort: string; nextSub: string; lang: Lang;
+export function RestBar({ session, next, none, nextShort, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
+  session: Session; next: string | null; /** what stands there instead: every set done, or none yet */ none: string; nextShort: string; nextSub: string; lang: Lang;
   onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void; onNext: () => void;
 }) {
   const C = useC();
@@ -72,9 +75,9 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
       <Animated.View style={[s.bar, bar]}>
         <View style={s.textCol}>
           <Text style={s.kicker}>{t(lang, 'paused')}</Text>
-          <Text style={s.line} numberOfLines={1}>{next ?? t(lang, 'allDone')}</Text>
+          <Text style={s.line} numberOfLines={1}>{next ?? none}</Text>
         </View>
-        <Press label={t(lang, 'resumeIt')} onPress={onResume} style={s.solid}><Text style={s.solidText}>{t(lang, 'resumeIt')}</Text></Press>
+        <Press on="fixed" label={t(lang, 'resumeIt')} onPress={onResume} style={s.solid}><Text style={s.solidText}>{t(lang, 'resumeIt')}</Text></Press>
       </Animated.View>
     );
   }
@@ -83,30 +86,28 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
       <Animated.View style={[StyleSheet.absoluteFill, s.fill, fill]} />
       {resting || over ? (
         <>
-          <View style={s.clockCol}>
+          <Press on="fixed" label={`${over ? t(lang, 'go') : t(lang, 'rest')}, ${next ?? none}`} onPress={onNext} style={s.clockCol}>
             <Text style={s.kicker} numberOfLines={1}>{over ? t(lang, 'go') : t(lang, 'rest')}{next ? `  →  ${nextShort}` : ''}</Text>
             <Animated.View style={[s.clockRow, big]}>
               <Text style={[s.clock, NUM]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Text>
               {!!next && <Text style={[s.nextSub, s.clockSub]} numberOfLines={1}>{nextSub}</Text>}
             </Animated.View>
-          </View>
+          </Press>
           {resting ? (
             <View style={s.btns}>
-              <Press label="−15" onPress={() => onAdjust(-15)} style={s.round}><Text style={s.roundText}>−15</Text></Press>
-              <Press label="+15" onPress={() => onAdjust(15)} style={s.round}><Text style={s.roundText}>+15</Text></Press>
-              <Press label={t(lang, 'skip')} onPress={onSkip} style={s.round}><Text style={s.roundText}>›</Text></Press>
+              <Press on="fixed" label="−15" onPress={() => onAdjust(-15)} style={s.round}><Text style={s.roundText}>−15</Text></Press>
+              <Press on="fixed" label="+15" onPress={() => onAdjust(15)} style={s.round}><Text style={s.roundText}>+15</Text></Press>
+              <Press on="fixed" label={t(lang, 'skip')} onPress={onSkip} style={s.round}><Text style={s.roundText}>›</Text></Press>
             </View>
           ) : (
-            <Press label={t(lang, 'skip')} onPress={onSkip} style={s.round}><Text style={s.roundText}>✕</Text></Press>
+            <Press on="fixed" label={t(lang, 'skip')} onPress={onSkip} style={s.round}><Text style={s.roundText}>✕</Text></Press>
           )}
         </>
       ) : (
-        <Press label={next ?? t(lang, 'allDone')} onPress={onNext} style={s.nextTap}>
-          <View style={s.textCol}>
-            <Text style={s.kicker}>{next ? t(lang, 'next') : t(lang, 'done')}</Text>
-            <Text style={s.line} numberOfLines={1}>{next ?? t(lang, 'allDone')}</Text>
-            <Text style={s.nextSub} numberOfLines={1}>{next ? nextSub : t(lang, 'finishHint')}</Text>
-          </View>
+        <Press on="fixed" label={next ?? none} onPress={onNext} style={s.nextTap}>
+          <Text style={s.kicker}>{next ? t(lang, 'next') : t(lang, 'done')}</Text>
+          <Text style={s.line} numberOfLines={1}>{next ?? none}</Text>
+          <Text style={s.nextSub} numberOfLines={1}>{next ? nextSub : t(lang, 'finishHint')}</Text>
         </Press>
       )}
     </Animated.View>
@@ -120,7 +121,7 @@ const mk = (C: Pal) => StyleSheet.create({
   nextTap: { flex: 1, height: '100%', justifyContent: 'center' },
   kicker: { fontFamily: F.medium, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: C.barSoft },
   line: { fontFamily: F.semibold, fontSize: 16, color: C.barInk, marginTop: 1 },
-  clockCol: { flex: 1 },
+  clockCol: { flex: 1, height: '100%', justifyContent: 'center' },
   clockRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, transformOrigin: 'left center' },
   clockSub: { flexShrink: 1, fontSize: 13 },
   clock: { fontFamily: F.semibold, fontSize: 30, color: C.barInk, letterSpacing: -0.5 },

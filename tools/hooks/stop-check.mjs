@@ -1,26 +1,101 @@
-// Claude Code Stop hook: blocks "done" while `npm run verify` fails (exit 2 sends the output back to Claude).
-// Skips only when this exact code (HEAD + working tree) already passed, so committed failures are caught too.
-// Never loops: if it already blocked once this turn, it lets Claude stop and explain.
+// Verify app changes at the end of a Claude session turn.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-let input = {};
-try { input = JSON.parse(readFileSync(0, 'utf8')); } catch { /* no input */ }
-if (input.stop_hook_active) process.exit(0);
+const APP_PATHS = [
+  'src', 'site', 'public', 'exam', 'tests', 'tools', '.github/workflows',
+  'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'knip.json',
+];
 
-const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28 });
-const gitDir = git('rev-parse', '--git-dir').trim();
-const stamp = `${gitDir}/stop-check-ok`;
-// The key covers HEAD, tracked changes and the CONTENT of untracked files (git diff leaves those out).
-const h = createHash('sha1').update(git('rev-parse', 'HEAD') + git('status', '--porcelain') + git('diff', 'HEAD'));
-for (const f of git('ls-files', '-o', '--exclude-standard', '-z').split('\0').filter(Boolean)) h.update(f).update(readFileSync(f));
-const key = h.digest('hex');
-if (existsSync(stamp) && readFileSync(stamp, 'utf8') === key) process.exit(0);
-
-const r = spawnSync('npm', ['run', 'verify'], { encoding: 'utf8', shell: process.platform === 'win32' });
-if (r.status !== 0) {
-  console.error(`npm run verify fails. Fix it before saying done.\n${(r.stdout + r.stderr).slice(-3000)}`);
-  process.exit(2);
+function input() {
+  try {
+    return JSON.parse(readFileSync(0, 'utf8')) ?? {};
+  } catch {
+    return {};
+  }
 }
-writeFileSync(stamp, key);
+
+function git(cwd, ...args) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+}
+
+function appFingerprint(root) {
+  // Compare the files verified by the app checks, including already-dirty files.
+  // This also catches committed changes without making docs-only commits dirty.
+  const paths = git(root, 'ls-files', '-c', '-o', '--exclude-standard', '-z', '--', ...APP_PATHS);
+  const files = [...new Set(paths.split('\0').filter(Boolean))].sort();
+  const hash = createHash('sha256');
+  for (const file of files) {
+    hash.update(file).update('\0');
+    try {
+      const absolute = join(root, file);
+      const entry = lstatSync(absolute);
+      if (entry.isSymbolicLink()) {
+        hash.update('link\0').update(readlinkSync(absolute));
+      } else {
+        hash.update('file\0').update(readFileSync(absolute));
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      hash.update('missing');
+    }
+    hash.update('\0');
+  }
+  return hash.digest('hex');
+}
+
+function storedValue(path) {
+  return existsSync(path) ? readFileSync(path, 'utf8') : '';
+}
+
+function main() {
+  const payload = input();
+  const start = process.argv.includes('--start');
+  if (!start && payload.stop_hook_active) return;
+
+  const root = git(process.cwd(), 'rev-parse', '--show-toplevel').trim();
+  const gitDir = git(root, 'rev-parse', '--absolute-git-dir').trim();
+  const cache = join(gitDir, 'aven-verify');
+  const id = typeof payload.session_id === 'string' ? payload.session_id : '';
+  const session = /^[A-Za-z0-9_-]+$/.test(id) ? join(cache, 'session-' + id) : null;
+
+  if (start && (!session || existsSync(session))) return;
+  const before = appFingerprint(root);
+  mkdirSync(cache, { recursive: true });
+
+  if (start) {
+    // Resume and compaction preserve the initial app baseline.
+    try {
+      writeFileSync(session, before, { flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+    return;
+  }
+
+  const verified = join(cache, 'verified');
+  if ((session && storedValue(session) === before) || storedValue(verified) === before) return;
+
+  const result = spawnSync('npm', ['run', 'verify'], {
+    cwd: root,
+    encoding: 'utf8',
+    shell: process.platform === 'win32',
+  });
+  if (result.status !== 0) {
+    const details = result.error?.message ?? ((result.stdout ?? '') + (result.stderr ?? ''));
+    throw new Error('npm run verify failed. Fix it before saying done.\n' + details.slice(-3000));
+  }
+  if (appFingerprint(root) !== before) {
+    throw new Error('App files changed during verification. Re-run the checks for the current files.');
+  }
+  writeFileSync(verified, before);
+}
+
+try {
+  main();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 2;
+}

@@ -15,6 +15,7 @@ import { DataCard } from './DataCard';
 import { openSheet, toast } from '../../nav';
 import { SheetHeader } from '../../ui/ModalSheet';
 import { TYPE, useLook } from '../../ui/theme';
+import { Scrolls } from '../../ui/scroll';
 
 /** The shell's sheet, keyboard and note, to try by hand (nothing is saved). */
 const testSheet = () => openSheet((close) => <TestSheet close={close} />);
@@ -81,7 +82,7 @@ export function Lab() {
           </>
         }
       >
-        <ScrollView contentContainerStyle={{ paddingTop: listTop, paddingBottom: 320, paddingHorizontal: 16, gap: 12 }}>
+        <Scrolls>{(moves) => <ScrollView {...moves} contentContainerStyle={{ paddingTop: listTop, paddingBottom: 320, paddingHorizontal: 16, gap: 12 }}>
           {/* first thing on the page: inside the sheet it sat below the fold and Omar couldn't find it (3 Dec) */}
           <Press label="Talk to the Coach" onPress={openCoach} style={styles.coach}>
             <Text style={styles.buttonText}>Talk to the Coach</Text>
@@ -99,7 +100,7 @@ export function Lab() {
               <Text style={[styles.small, { color: i % 3 === 2 ? '#F0F0F0' : Soft }]}>Text under the glass should blur, never show through sharp.</Text>
             </View>
           ))}
-        </ScrollView>
+        </ScrollView>}</Scrolls>
       </GlassBackdrop>}
     </View>
   );

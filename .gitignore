@@ -10,6 +10,18 @@ exam/v2/cases-heldout.ts
 __pycache__/
 
 # the phone-rules JVM test (tools/native-ci)
-tools/native-ci/build/
-tools/native-ci/.gradle/
-tools/native-ci/.kotlin/
+tools/native-ci/**/build/
+tools/native-ci/**/.gradle/
+tools/native-ci/**/.kotlin/
+tools/search-relay/deployed.txt
+tools/search-relay/.wrangler/
+
+# the home lab (tools/native-app/home-lab)
+tools/native-app/home-lab/**/build/
+tools/native-app/home-lab/**/.gradle/
+tools/native-app/home-lab/**/.kotlin/
+
+# the watch app (src/watch)
+src/watch/**/build/
+src/watch/**/.gradle/
+src/watch/**/.kotlin/

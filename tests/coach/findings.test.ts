@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildFacts, renderFacts, sheetNumbers, type FactSheet } from '../../src/coach/facts';
-import { clashes, dayLoad, nextReps, nextStep, planNotes, type Finding } from '../../src/coach/findings';
+import { incrementFor, nextReps } from '../../src/engine/training';
+import { clashes, dayLoad, planNotes, type Finding } from '../../src/coach/findings';
 import { CASES } from '../../exam/v2/cases';
 import { nowOf } from '../../exam/v2/cases';
 import { records, TZ } from '../../exam/v2/people';
@@ -24,6 +25,7 @@ function sheet(over: Partial<FactSheet> = {}, lifts: FactSheet['training']['lift
 const lift = (exercise: string, kg: number, reps: number, sameInARow: number, status: 'up' | 'flat' | 'down' | 'stalled' = 'flat') => ({
   exercise, status, sameInARow,
   best: Array.from({ length: 6 }, (_, i) => ({ day: `2026-10-${10 + i}`, kg, reps })),
+  next: { kg: kg + 2.5, reps: 6 },
 });
 import { computeFindings } from '../../src/coach/findings';
 const run = (s: FactSheet) => computeFindings(s, {});
@@ -54,10 +56,19 @@ describe('stalled lifts', () => {
     const f = run(sheet({}, ['A', 'B', 'C', 'D'].map((n, i) => lift(n, 50, 8, 5 + i))))[0];
     expect(f.text.match(/, next \d/g)).toHaveLength(3);
   });
+  it('the next weight is the one the workout itself asks for', () => {
+    const nora = sheetOf('p03-want-to-quit'), f = find(nora, 'stalled-lifts')!;
+    const stuck = nora.training.lifts.filter((l) => f.text.includes(`${l.exercise} `) && l.next);
+    expect(stuck.length).toBeGreaterThan(0);
+    for (const l of stuck) expect(f.text).toContain(`next ${l.next!.kg} kg × ${l.next!.reps}`);
+    // no target known: the lift is named, nothing is made up
+    expect(run(sheet({}, [{ ...lift('Row', 70, 8, 5), next: undefined }]))[0].text).toContain('5 sessions in a row. ');
+  });
   it('a heavy squat or deadlift jumps 5 kg, everything else 2.5, and the reps never go up', () => {
-    expect(nextStep('Back Squat', 130)).toBe(5);
-    expect(nextStep('Back Squat', 60)).toBe(2.5);
-    expect(nextStep('Barbell Row', 130)).toBe(2.5);
+    const step = (name: string, kg: number) => incrementFor({ name, equipment: ['barbell'] }, kg);
+    expect(step('Back Squat', 130)).toBe(5);
+    expect(step('Back Squat', 60)).toBe(2.5);
+    expect(step('Barbell Row', 130)).toBe(2.5);
     expect(nextReps(70, 8, 2.5)).toBe(6);
     expect(nextReps(30, 11, 2.5)).toBe(7);
     expect(nextReps(100, 1, 2.5)).toBe(1);

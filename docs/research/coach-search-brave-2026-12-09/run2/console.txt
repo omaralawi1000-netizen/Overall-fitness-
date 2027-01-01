@@ -1,0 +1,30 @@
+
+── dk-arla-cup (label) · brave 1011 ms · first words 2.4 s · whole 3.3 s · $0.0398 · searches 1, reads 0, rounds 1 (how much protein is in one Arla Protein yoghurt cup (the 200 g one)) · web numbers 5 in passages, 0 not ()
+Q: Look up how much protein is in one Arla Protein yoghurt cup (the 200 g one).
+ANSWER: One 200 g Arla Protein yoghurt cup has about 20 g of protein. Several sources agree on this [1][2][4], and the Arla Pro page lists 10.1 g per 100 g [3]. Calories vary by flavour and source, from about 124 to 144 kcal. Check the label on your tub for the exact figure.
+
+── dk-kvarg (label) · brave 632 ms · first words 2.8 s · whole 4.8 s · $0.0226 · searches 1, reads 0, rounds 1 (hvor meget protein der er i Lindahls Kvarg naturel) · web numbers 5 in passages, 3 not (2, 27, 30)
+Q: Slå op hvor meget protein der er i Lindahls Kvarg naturel.
+ANSWER: Lindahls Kvarg naturel har cirka 11–12 g protein pr. 100 g. Det står 12 g og 64 kcal pr. 100 g for den almindelige 0,2 %-udgave [1][2]. Nyere varedeklarationer for den version med valleprotein siger 11 g og 60 kcal [5]. Tallet afhænger altså lidt af udgaven. Tjek bægeret, hvis du vil have det helt præcist. En portion på 250 g giver cirka 27–30 g protein. Du mangler 49 g i dag, så det dækker over halvdelen.
+
+── mixed-pudding (mixed) · brave 929 ms · first words 6.9 s · whole 6.9 s · $0.0373 · searches 1, reads 0, rounds 2 (Arla Protein pudding protein) · web numbers 3 in passages, 3 not (40, 300, 175)
+Q: I had two Arla Protein puddings today. Look up their protein and tell me if I am on track for my target.
+ANSWER: Each 200 g Arla Protein pudding has about 20 g protein and roughly 150 kcal [1]. Two is about 40 g protein and 300 kcal, and I've logged them. That leaves about 175 g to reach your 215 g. It's only 08:00, so you're on track. You hit 215 g on 16 of the last 28 days, so spread it over your meals and add a protein source at each one.
+
+Did in the app: logged Arla Protein pudding (200 g pot), 2 pieces (estimate: 300 kcal, 40 g protein) · Undo
+DID: logged Arla Protein pudding (200 g pot), 2 pieces (estimate: 300 kcal, 40 g protein)
+
+── m-snickers (label) · brave 995 ms, 657 ms · first words 6.5 s · whole 6.5 s · $0.0550 · searches 2, reads 0, rounds 3 (Snickers Hi Protein bar calories nutrition per bar | Snickers Hi Protein bar 55 g kcal Europe) · web numbers 8 in passages, 0 not ()
+Q: How many calories are in a Snickers Hi Protein bar?
+ANSWER: The standard European 55 g Snickers Hi Protein bar has 213 kcal and 20 g protein [6]. The 57 g Peanut Butter version has about 225 kcal and 20 g protein [3]. US versions run 240–250 kcal [1][2]. Check the wrapper for your exact bar. Tell me if you eat one and I'll log it.
+
+── m-skyr (label) · brave 666 ms, 590 ms · first words 6.0 s · whole 6.0 s · $0.0529 · searches 2, reads 0, rounds 3 (Arla Skyr naturel protein pr. 100 g | x) · web numbers 4 in passages, 2 not (300, 30)
+Q: Hvor meget protein er der i Arla Skyr naturel pr. 100 g?
+ANSWER: Arla Cheasy Skyr naturel 0,2% har 10 g protein pr. 100 g (61 kcal) ifølge Arlas egen side [1]. Arlas Kløver Skyr naturel har 11 g pr. 100 g (65 kcal) [3]. Tjek bægeret for at se, hvilken du har. Du mangler 49 g protein i dag, og 300 g Cheasy giver cirka 30 g.
+
+── m-em-wrestling (event) · brave 631 ms, 679 ms · first words 5.9 s · whole 5.9 s · $0.0495 · searches 2, reads 0, rounds 3 (næste EM i brydning 2026 senior European Wrestling Championships dato sted | European Wrestling Championships 2027 dates host city UWW) · web numbers 3 in passages, 0 not ()
+Q: Hvornår er det næste EM i brydning?
+ANSWER: Det næste seniør-EM i brydning er 5.–11. april 2027 i Budapest, Ungarn [6]. Det seneste var i Tirana i april 2026. U23-EM 2027 er i Batumi, Georgien, 8.–14. marts [8]. Datoerne kommer fra en kalendersite, så tjek uww.org/events, før du booker noget.
+
+SUMMARY {"firstWordsMedianMs":2847,"labelWholeMedianMs":4832,"braveMedianMs":929,"costMedian":0.037313400000000004,"costMax":0.039813499999999995,"labelsOnePass":3,"labels":3,"modelStartedFirstWordsMedianMs":6001,"modelStartedSearched":3,"failed":[],"webNumbersUnsupported":["dk-kvarg:2","dk-kvarg:27","dk-kvarg:30","mixed-pudding:40","mixed-pudding:300","mixed-pudding:175","m-skyr:300","m-skyr:30"]}
+spent $0.2571 of $0.45
